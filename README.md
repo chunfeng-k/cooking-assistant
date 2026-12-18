@@ -33,9 +33,9 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 ## 当前状态
 
-已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型、首个 Alembic 迁移，以及 Repository 层和数据库 CRUD 测试。库存、菜谱、替代关系等数据表可在空数据库上升级和回滚。
+已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试和单位维度/换算模块。库存、菜谱、替代关系等数据表可在空数据库上升级和回滚。
 
-单位换算和种子数据仍在开发中；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
+种子数据仍在开发中；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -97,13 +97,16 @@ docker compose up --build
 │   │   │   └── user.py
 │   │   ├── schemas/
 │   │   │   └── health.py
+│   │   ├── services/
+│   │   │   └── units.py
 │   │   ├── main.py
 │   │   └── __init__.py
 │   ├── tests/
 │   │   ├── conftest.py
 │   │   ├── test_health.py
 │   │   ├── test_models.py
-│   │   └── test_repositories.py
+│   │   ├── test_repositories.py
+│   │   └── test_units.py
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml
