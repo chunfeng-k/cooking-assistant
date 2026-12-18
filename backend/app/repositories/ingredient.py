@@ -1,0 +1,60 @@
+from uuid import UUID
+
+from sqlalchemy import select
+
+from app.models.ingredient import Ingredient, IngredientAlias, IngredientSubstitution
+from app.repositories.base import SqlAlchemyRepository
+
+
+class IngredientRepository(SqlAlchemyRepository[Ingredient]):
+    """Data-access operations for canonical ingredients."""
+
+    model = Ingredient
+
+    def get_by_canonical_name(self, canonical_name: str) -> Ingredient | None:
+        """Find an ingredient by its unique canonical name."""
+
+        statement = select(Ingredient).where(Ingredient.canonical_name == canonical_name)
+        return self.session.scalar(statement)
+
+    def find_by_alias(self, normalized_alias: str, locale: str) -> Ingredient | None:
+        """Find an ingredient by a normalized alias within a locale."""
+
+        statement = (
+            select(Ingredient)
+            .join(IngredientAlias, IngredientAlias.ingredient_id == Ingredient.id)
+            .where(
+                IngredientAlias.normalized_alias == normalized_alias,
+                IngredientAlias.locale == locale,
+            )
+        )
+        return self.session.scalar(statement)
+
+
+class IngredientAliasRepository(SqlAlchemyRepository[IngredientAlias]):
+    """Data-access operations for ingredient aliases."""
+
+    model = IngredientAlias
+
+    def get_by_alias(self, normalized_alias: str, locale: str) -> IngredientAlias | None:
+        """Find an alias by its normalized value and locale."""
+
+        statement = select(IngredientAlias).where(
+            IngredientAlias.normalized_alias == normalized_alias,
+            IngredientAlias.locale == locale,
+        )
+        return self.session.scalar(statement)
+
+
+class IngredientSubstitutionRepository(SqlAlchemyRepository[IngredientSubstitution]):
+    """Data-access operations for reviewed ingredient substitutions."""
+
+    model = IngredientSubstitution
+
+    def list_for_ingredient(self, ingredient_id: UUID) -> list[IngredientSubstitution]:
+        """List substitutions defined for an ingredient."""
+
+        statement = select(IngredientSubstitution).where(
+            IngredientSubstitution.ingredient_id == ingredient_id
+        )
+        return list(self.session.scalars(statement))

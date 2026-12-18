@@ -37,7 +37,7 @@ Milestone 0 退出条件：T007 确认；T009、T050、T073 均有书面结论�
   验收：包含来源与审核字段、`role`、数值/定性用量表示、替代约束；符合 DATA_MODEL；不使用 `substitution_group` 代替替代关系。
 - [x] T011 配置 Alembic 首个 migration。  
   验收：从空数据库执行 `alembic upgrade head` 成功；CI 执行迁移；初始 schema 包含 T010/T012 的模型与约束。
-- [ ] T014 实现 Repository 和基础 CRUD 测试。  
+- [x] T014 实现 Repository 和基础 CRUD 测试。  
   验收：基础查询/写入/事务测试通过；唯一约束和外键错误可预期；Repository 不包含业务规则。
 - [ ] T030 实现单位维度与换算模块。  
   验收：支持 g/kg、ml/l、piece 的维度换算；使用 Decimal；支持明确的中文单位（克/千克/公斤/斤/两、毫升/升、个/只/枚）；不明确的“勺/碗/把/适量”不猜测；不同维度不换算；测试覆盖 DOMAIN_RULES 第 1 节。

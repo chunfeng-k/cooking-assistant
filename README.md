@@ -33,9 +33,9 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 ## 当前状态
 
-已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型和首个 Alembic 迁移。库存、菜谱、替代关系等数据表可在空数据库上升级和回滚。
+已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型、首个 Alembic 迁移，以及 Repository 层和数据库 CRUD 测试。库存、菜谱、替代关系等数据表可在空数据库上升级和回滚。
 
-业务 API、Repository、单位换算和种子数据仍在开发中；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
+单位换算和种子数据仍在开发中；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -81,11 +81,18 @@ docker compose up --build
 │   ├── alembic.ini
 │   ├── app/
 │   │   ├── core/
-│   │   │   └── config.py
+│   │   │   ├── config.py
+│   │   │   └── database.py
 │   │   ├── models/
 │   │   │   ├── base.py
 │   │   │   ├── enums.py
 │   │   │   ├── ingredient.py
+│   │   │   ├── recipe.py
+│   │   │   └── user.py
+│   │   ├── repositories/
+│   │   │   ├── base.py
+│   │   │   ├── ingredient.py
+│   │   │   ├── inventory.py
 │   │   │   ├── recipe.py
 │   │   │   └── user.py
 │   │   ├── schemas/
@@ -93,8 +100,10 @@ docker compose up --build
 │   │   ├── main.py
 │   │   └── __init__.py
 │   ├── tests/
+│   │   ├── conftest.py
 │   │   ├── test_health.py
-│   │   └── test_models.py
+│   │   ├── test_models.py
+│   │   └── test_repositories.py
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml
