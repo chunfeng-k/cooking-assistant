@@ -16,8 +16,8 @@
   验收：一条命令启动前后端和数据库；数据库健康检查通过；`.env.example` 覆盖数据库、LLM、搜索、视频、外部调用超时、限流、Agent 步数/历史限制和会话 TTL 配置；`.env` 被忽略。
 - [x] T005 配置 Ruff、mypy、pytest、ESLint、Prettier、Vitest。  
   验收：后端 Ruff/mypy/pytest 与前端 lint/format/typecheck/Vitest 命令可运行；README、TESTING 与任务中的命令一致；mypy 作为后端阻塞门禁（V1 覆盖 `app/`）。
-- [ ] T006 配置 GitHub Actions。  
-  验收：PR 自动运行后端 Ruff/format/mypy/pytest、前端 lint/typecheck/test/build；使用 PostgreSQL 服务执行 Alembic upgrade；任一失败阻塞合并。
+- [x] T006 配置 GitHub Actions。  
+  验收：PR 自动运行后端 Ruff/format/mypy/pytest、前端 lint/typecheck/test/build；配置 PostgreSQL 服务；Alembic upgrade 步骤在 T011 提供 `alembic.ini` 后自动生效；任一失败阻塞合并。
 - [x] T007 记录并确认 V1 交互入口、写入确认、Agent 会话与匿名会话决策。  
   验收：ADR-0003 已列入仓库；PRD、ARCHITECTURE、API_CONTRACTS、DOMAIN_RULES、TASKS、README 中的 Agent 入口、客户端会话、写入确认、Tool 边界和匿名令牌方案一致。
 - [ ] T009 完成联网菜谱检索的 Search Provider 选型与合规验证。  

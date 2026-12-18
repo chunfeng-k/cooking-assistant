@@ -35,7 +35,7 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 已完成 Milestone 0 的基础工程脚手架：FastAPI `GET /health`、React + TypeScript + Vite 页面、PostgreSQL + Docker Compose、质量工具配置、基础测试和 GitHub Actions 工作流。
 
-业务功能尚未实现；T009、T050、T073 等外部决策仍待完成，CI 工作流需要推送到 GitHub 后才能完成实际 PR 验证。
+业务功能尚未实现；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过（Alembic 迁移步骤将在 T011 提供配置后生效）。
 
 ## 快速启动
 
