@@ -1,0 +1,368 @@
+[
+  {
+    "canonical_name": "西红柿",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "番茄" }]
+  },
+  {
+    "canonical_name": "土豆",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "马铃薯" }, { "alias": "洋芋" }]
+  },
+  {
+    "canonical_name": "青椒",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "柿子椒" }, { "alias": "菜椒" }]
+  },
+  {
+    "canonical_name": "红椒",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "红甜椒" }, { "alias": "红灯笼椒" }]
+  },
+  {
+    "canonical_name": "洋葱",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "圆葱" }, { "alias": "球葱" }]
+  },
+  {
+    "canonical_name": "胡萝卜",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "红萝卜" }]
+  },
+  {
+    "canonical_name": "黄瓜",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "青瓜" }]
+  },
+  {
+    "canonical_name": "茄子",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "矮瓜" }]
+  },
+  {
+    "canonical_name": "西兰花",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "绿花菜" }, { "alias": "青花菜" }]
+  },
+  {
+    "canonical_name": "白菜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "大白菜" }]
+  },
+  {
+    "canonical_name": "菠菜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "芹菜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "豆角",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "四季豆" }, { "alias": "长豆角" }]
+  },
+  {
+    "canonical_name": "冬瓜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "南瓜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "倭瓜" }, { "alias": "番瓜" }]
+  },
+  {
+    "canonical_name": "香菇",
+    "category": "菌菇",
+    "default_unit": "g",
+    "aliases": [{ "alias": "冬菇" }]
+  },
+  {
+    "canonical_name": "金针菇",
+    "category": "菌菇",
+    "default_unit": "g",
+    "aliases": [{ "alias": "金菇" }]
+  },
+  {
+    "canonical_name": "木耳",
+    "category": "菌菇",
+    "default_unit": "g",
+    "aliases": [{ "alias": "黑木耳" }]
+  },
+  {
+    "canonical_name": "豆腐",
+    "category": "豆制品",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "豆芽",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "绿豆芽" }]
+  },
+  {
+    "canonical_name": "莲藕",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "藕" }]
+  },
+  {
+    "canonical_name": "玉米",
+    "category": "蔬菜",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "玉米棒" }, { "alias": "苞米" }]
+  },
+  {
+    "canonical_name": "生菜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "卷心菜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "包菜" }, { "alias": "圆白菜" }]
+  },
+  {
+    "canonical_name": "大葱",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "小葱",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "香葱" }, { "alias": "葱花" }]
+  },
+  {
+    "canonical_name": "生姜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "姜" }]
+  },
+  {
+    "canonical_name": "大蒜",
+    "category": "蔬菜",
+    "default_unit": "g",
+    "aliases": [{ "alias": "蒜" }, { "alias": "蒜头" }]
+  },
+  {
+    "canonical_name": "猪肉",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "猪瘦肉",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": [{ "alias": "瘦肉" }]
+  },
+  {
+    "canonical_name": "五花肉",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": [{ "alias": "五花" }, { "alias": "带皮五花肉" }]
+  },
+  {
+    "canonical_name": "猪排骨",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": [{ "alias": "排骨" }, { "alias": "肋排" }]
+  },
+  {
+    "canonical_name": "牛肉",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": []
+  },
+  {
+    "canonical_name": "鸡胸肉",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": [{ "alias": "鸡胸" }, { "alias": "鸡脯肉" }]
+  },
+  {
+    "canonical_name": "鸡腿肉",
+    "category": "肉禽蛋",
+    "default_unit": "g",
+    "aliases": [{ "alias": "鸡腿" }]
+  },
+  {
+    "canonical_name": "鸡翅",
+    "category": "肉禽蛋",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "鸡翅中" }]
+  },
+  {
+    "canonical_name": "鸡蛋",
+    "category": "肉禽蛋",
+    "default_unit": "piece",
+    "aliases": [{ "alias": "蛋" }, { "alias": "土鸡蛋" }]
+  },
+  {
+    "canonical_name": "虾仁",
+    "category": "水产",
+    "default_unit": "g",
+    "aliases": [{ "alias": "虾肉" }]
+  },
+  {
+    "canonical_name": "鱼",
+    "category": "水产",
+    "default_unit": "g",
+    "aliases": [{ "alias": "鱼肉" }]
+  },
+  {
+    "canonical_name": "面条",
+    "category": "主食",
+    "default_unit": "g",
+    "aliases": [{ "alias": "挂面" }]
+  },
+  {
+    "canonical_name": "大米",
+    "category": "主食",
+    "default_unit": "g",
+    "aliases": [{ "alias": "米" }]
+  },
+  {
+    "canonical_name": "面粉",
+    "category": "主食",
+    "default_unit": "g",
+    "aliases": [{ "alias": "小麦粉" }]
+  },
+  {
+    "canonical_name": "淀粉",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "生粉" }, { "alias": "玉米淀粉" }]
+  },
+  {
+    "canonical_name": "花生米",
+    "category": "坚果",
+    "default_unit": "g",
+    "aliases": [{ "alias": "花生" }]
+  },
+  {
+    "canonical_name": "盐",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "食盐" }]
+  },
+  {
+    "canonical_name": "生抽",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": []
+  },
+  {
+    "canonical_name": "老抽",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": []
+  },
+  {
+    "canonical_name": "料酒",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": []
+  },
+  {
+    "canonical_name": "食用油",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": [{ "alias": "植物油" }, { "alias": "色拉油" }]
+  },
+  {
+    "canonical_name": "香油",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": [{ "alias": "芝麻油" }]
+  },
+  {
+    "canonical_name": "蚝油",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": []
+  },
+  {
+    "canonical_name": "白糖",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "白砂糖" }, { "alias": "砂糖" }, { "alias": "糖" }]
+  },
+  {
+    "canonical_name": "醋",
+    "category": "调味品",
+    "default_unit": "ml",
+    "aliases": []
+  },
+  {
+    "canonical_name": "豆瓣酱",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "郫县豆瓣酱" }]
+  },
+  {
+    "canonical_name": "干辣椒",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "辣椒干" }]
+  },
+  {
+    "canonical_name": "花椒",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "花椒粒" }]
+  },
+  {
+    "canonical_name": "胡椒粉",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "白胡椒粉" }]
+  },
+  {
+    "canonical_name": "鸡精",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "鸡粉" }]
+  },
+  {
+    "canonical_name": "咖喱块",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "咖喱" }]
+  },
+  {
+    "canonical_name": "番茄酱",
+    "category": "调味品",
+    "default_unit": "g",
+    "aliases": [{ "alias": "番茄沙司" }]
+  },
+  {
+    "canonical_name": "紫菜",
+    "category": "干货",
+    "default_unit": "g",
+    "aliases": []
+  }
+]
