@@ -33,9 +33,9 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 ## 当前状态
 
-已完成 Milestone 0 的基础工程脚手架：FastAPI `GET /health`、React + TypeScript + Vite 页面、PostgreSQL + Docker Compose、质量工具配置、基础测试和 GitHub Actions 工作流。
+已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型和首个 Alembic 迁移。库存、菜谱、替代关系等数据表可在空数据库上升级和回滚。
 
-业务功能尚未实现；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过（Alembic 迁移步骤将在 T011 提供配置后生效）。
+业务 API、Repository、单位换算和种子数据仍在开发中；T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -74,15 +74,27 @@ docker compose up --build
 │   ├── VIDEO_PROVIDERS.md
 │   └── ADR/
 ├── backend/
+│   ├── alembic/
+│   │   ├── env.py
+│   │   ├── script.py.mako
+│   │   └── versions/
+│   ├── alembic.ini
 │   ├── app/
 │   │   ├── core/
 │   │   │   └── config.py
+│   │   ├── models/
+│   │   │   ├── base.py
+│   │   │   ├── enums.py
+│   │   │   ├── ingredient.py
+│   │   │   ├── recipe.py
+│   │   │   └── user.py
 │   │   ├── schemas/
 │   │   │   └── health.py
 │   │   ├── main.py
 │   │   └── __init__.py
 │   ├── tests/
-│   │   └── test_health.py
+│   │   ├── test_health.py
+│   │   └── test_models.py
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml

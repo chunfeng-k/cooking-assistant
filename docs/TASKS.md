@@ -35,7 +35,7 @@ Milestone 0 退出条件：T007 确认；T009、T050、T073 均有书面结论�
   验收：字段、唯一约束和数量状态约束符合 DATA_MODEL；User 只保存匿名令牌哈希、不保存明文；数量使用 Decimal/Numeric。
 - [x] T012 创建 Recipe、RecipeIngredient、IngredientSubstitution 模型。  
   验收：包含来源与审核字段、`role`、数值/定性用量表示、替代约束；符合 DATA_MODEL；不使用 `substitution_group` 代替替代关系。
-- [ ] T011 配置 Alembic 首个 migration。  
+- [x] T011 配置 Alembic 首个 migration。  
   验收：从空数据库执行 `alembic upgrade head` 成功；CI 执行迁移；初始 schema 包含 T010/T012 的模型与约束。
 - [ ] T014 实现 Repository 和基础 CRUD 测试。  
   验收：基础查询/写入/事务测试通过；唯一约束和外键错误可预期；Repository 不包含业务规则。
