@@ -1,0 +1,411 @@
+[
+  {
+    "name": "番茄炒蛋",
+    "description": "酸甜开胃的家常快手菜。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 15,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "西红柿", "role": "required", "quantity": "2", "unit": "piece" },
+      { "ingredient": "鸡蛋", "role": "required", "quantity": "3", "unit": "piece" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "白糖", "role": "optional", "quantity": "2", "unit": "g" }
+    ]
+  },
+  {
+    "name": "青椒肉丝",
+    "description": "青椒爽脆、肉丝嫩滑的下饭菜。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 20,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "猪瘦肉", "role": "required", "quantity": "200", "unit": "g" },
+      { "ingredient": "青椒", "role": "required", "quantity": "2", "unit": "piece" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "20", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" }
+    ]
+  },
+  {
+    "name": "鱼香肉丝",
+    "description": "以豆瓣酱调出鱼香味的肉丝家常菜。",
+    "cuisine": "家常菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 25,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "猪瘦肉", "role": "required", "quantity": "200", "unit": "g" },
+      { "ingredient": "木耳", "role": "required", "quantity": "30", "unit": "g" },
+      { "ingredient": "胡萝卜", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "青椒", "role": "optional", "quantity": "1", "unit": "piece" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "小葱", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "豆瓣酱", "role": "seasoning", "quantity": "15", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "醋", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "白糖", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "20", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "2", "unit": "g" }
+    ]
+  },
+  {
+    "name": "宫保鸡丁",
+    "description": "鸡肉配花生米，酸甜微辣。",
+    "cuisine": "川菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 25,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "鸡胸肉", "role": "required", "quantity": "300", "unit": "g" },
+      { "ingredient": "花生米", "role": "required", "quantity": "50", "unit": "g" },
+      { "ingredient": "大葱", "role": "seasoning", "quantity": "30", "unit": "g" },
+      { "ingredient": "干辣椒", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "花椒", "role": "seasoning", "quantity": "2", "unit": "g" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" },
+      { "ingredient": "白糖", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "醋", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "20", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" }
+    ]
+  },
+  {
+    "name": "麻婆豆腐",
+    "description": "豆腐嫩滑、麻辣鲜香的川味家常菜。",
+    "cuisine": "川菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 20,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "豆腐", "role": "required", "quantity": "400", "unit": "g" },
+      { "ingredient": "猪瘦肉", "role": "required", "quantity": "100", "unit": "g" },
+      { "ingredient": "豆瓣酱", "role": "seasoning", "quantity": "20", "unit": "g" },
+      { "ingredient": "干辣椒", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "花椒", "role": "seasoning", "quantity": "2", "unit": "g" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "小葱", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "20", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "2", "unit": "g" }
+    ]
+  },
+  {
+    "name": "红烧肉",
+    "description": "五花肉慢炖至软糯的经典家常菜。",
+    "cuisine": "家常菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 60,
+    "servings": 3,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "五花肉", "role": "required", "quantity": "500", "unit": "g" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "大葱", "role": "seasoning", "quantity": "20", "unit": "g" },
+      { "ingredient": "白糖", "role": "seasoning", "quantity": "15", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "老抽", "role": "seasoning", "quantity": "5", "unit": "ml" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" }
+    ]
+  },
+  {
+    "name": "可乐鸡翅",
+    "description": "用可乐代替部分糖和水的甜咸鸡翅。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 30,
+    "servings": 3,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "鸡翅", "role": "required", "quantity": "8", "unit": "piece" },
+      { "ingredient": "可乐", "role": "required", "quantity": "330", "unit": "ml" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "老抽", "role": "optional", "quantity": "3", "unit": "ml" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "2", "unit": "g" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" }
+    ]
+  },
+  {
+    "name": "清炒西兰花",
+    "description": "少油快炒的清爽蔬菜。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 15,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "西兰花", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "胡萝卜", "role": "optional", "quantity": "0.5", "unit": "piece" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "蚝油", "role": "optional", "quantity": "5", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "蒜蓉菠菜",
+    "description": "蒜香突出的快手绿叶菜。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 10,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "菠菜", "role": "required", "quantity": "500", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "蚝油", "role": "optional", "quantity": "5", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "酸辣土豆丝",
+    "description": "醋香和干辣椒带来酸辣口感的土豆丝。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 15,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "土豆", "role": "required", "quantity": "2", "unit": "piece" },
+      { "ingredient": "青椒", "role": "optional", "quantity": "1", "unit": "piece" },
+      { "ingredient": "干辣椒", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" },
+      { "ingredient": "醋", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "地三鲜",
+    "description": "茄子、土豆和青椒搭配的家常素菜。",
+    "cuisine": "东北菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 25,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "茄子", "role": "required", "quantity": "2", "unit": "piece" },
+      { "ingredient": "土豆", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "青椒", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "白糖", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "30", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" }
+    ]
+  },
+  {
+    "name": "干煸豆角",
+    "description": "豆角煸至起皱，配肉末和香料。",
+    "cuisine": "川菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 20,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "豆角", "role": "required", "quantity": "400", "unit": "g" },
+      { "ingredient": "猪瘦肉", "role": "optional", "quantity": "50", "unit": "g" },
+      { "ingredient": "干辣椒", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "花椒", "role": "seasoning", "quantity": "2", "unit": "g" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "20", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "香菇青菜",
+    "description": "香菇和白菜的清淡组合。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 15,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "香菇", "role": "required", "quantity": "200", "unit": "g" },
+      { "ingredient": "白菜", "role": "required", "quantity": "300", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "蚝油", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "2", "unit": "g" }
+    ]
+  },
+  {
+    "name": "洋葱炒蛋",
+    "description": "洋葱的甜味和鸡蛋搭配。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 15,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "洋葱", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "鸡蛋", "role": "required", "quantity": "3", "unit": "piece" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "生抽", "role": "optional", "quantity": "5", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "紫菜蛋花汤",
+    "description": "紫菜和蛋花组成的快手汤。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 10,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "紫菜", "role": "required", "quantity": "10", "unit": "g" },
+      { "ingredient": "鸡蛋", "role": "required", "quantity": "2", "unit": "piece" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" },
+      { "ingredient": "香油", "role": "seasoning", "quantity": "5", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "冬瓜排骨汤",
+    "description": "冬瓜清甜、排骨汤鲜的家常汤品。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 50,
+    "servings": 3,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "冬瓜", "role": "required", "quantity": "500", "unit": "g" },
+      { "ingredient": "猪排骨", "role": "required", "quantity": "400", "unit": "g" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "10", "unit": "g" },
+      { "ingredient": "大葱", "role": "seasoning", "quantity": "20", "unit": "g" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "4", "unit": "g" },
+      { "ingredient": "香油", "role": "optional", "quantity": "5", "unit": "ml" }
+    ]
+  },
+  {
+    "name": "西兰花炒虾仁",
+    "description": "西兰花搭配虾仁的清爽炒菜。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 20,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "西兰花", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "虾仁", "role": "required", "quantity": "200", "unit": "g" },
+      { "ingredient": "胡萝卜", "role": "optional", "quantity": "0.5", "unit": "piece" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "3", "unit": "g" }
+    ]
+  },
+  {
+    "name": "洋葱炒牛肉",
+    "description": "洋葱配嫩炒牛肉。",
+    "cuisine": "家常菜",
+    "difficulty": "中等",
+    "cooking_time_minutes": 20,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "牛肉", "role": "required", "quantity": "250", "unit": "g" },
+      { "ingredient": "洋葱", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "生姜", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "料酒", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "淀粉", "role": "seasoning", "quantity": "5", "unit": "g" },
+      { "ingredient": "胡椒粉", "role": "seasoning", "quantity": "2", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "2", "unit": "g" }
+    ]
+  },
+  {
+    "name": "蒜蓉金针菇",
+    "description": "金针菇配蒜蓉和蚝油。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 15,
+    "servings": 2,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "金针菇", "role": "required", "quantity": "300", "unit": "g" },
+      { "ingredient": "大蒜", "role": "seasoning", "quantity": "15", "unit": "g" },
+      { "ingredient": "小葱", "role": "optional", "quantity": "5", "unit": "g" },
+      { "ingredient": "生抽", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "蚝油", "role": "seasoning", "quantity": "10", "unit": "ml" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" },
+      { "ingredient": "盐", "role": "seasoning", "quantity": "2", "unit": "g" }
+    ]
+  },
+  {
+    "name": "咖喱鸡",
+    "description": "鸡肉和根茎蔬菜搭配咖喱块。",
+    "cuisine": "家常菜",
+    "difficulty": "简单",
+    "cooking_time_minutes": 35,
+    "servings": 3,
+    "source_reference": "项目初始种子候选（常见家常菜做法整理，待人工审核）",
+    "verification_status": "draft",
+    "ingredients": [
+      { "ingredient": "鸡腿肉", "role": "required", "quantity": "400", "unit": "g" },
+      { "ingredient": "土豆", "role": "required", "quantity": "2", "unit": "piece" },
+      { "ingredient": "胡萝卜", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "洋葱", "role": "required", "quantity": "1", "unit": "piece" },
+      { "ingredient": "咖喱块", "role": "seasoning", "quantity": "30", "unit": "g" },
+      { "ingredient": "食用油", "role": "seasoning", "quantity": "15", "unit": "ml" }
+    ]
+  }
+]

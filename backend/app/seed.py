@@ -4,13 +4,20 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.core.database import session_scope
+from app.models.enums import ExtractionStatus, SourceType
 from app.models.ingredient import Ingredient, IngredientAlias
-from app.repositories import IngredientAliasRepository, IngredientRepository
-from app.schemas.seeds import IngredientSeed
+from app.models.recipe import Recipe, RecipeIngredient
+from app.repositories import (
+    IngredientAliasRepository,
+    IngredientRepository,
+    RecipeRepository,
+)
+from app.schemas.seeds import IngredientSeed, RecipeSeed
 from app.services.aliases import normalize_alias
 
 DEFAULT_SEEDS_DIR = Path(__file__).resolve().parent.parent / "seeds"
@@ -18,12 +25,23 @@ DEFAULT_SEEDS_DIR = Path(__file__).resolve().parent.parent / "seeds"
 
 @dataclass(frozen=True, slots=True)
 class SeedResult:
-    """Counts of created and updated seed rows."""
+    """Counts of created and updated ingredient seed rows."""
 
     ingredients_created: int = 0
     ingredients_updated: int = 0
     aliases_created: int = 0
     aliases_updated: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeSeedResult:
+    """Counts of created, updated, and removed recipe seed rows."""
+
+    recipes_created: int = 0
+    recipes_updated: int = 0
+    recipe_ingredients_created: int = 0
+    recipe_ingredients_updated: int = 0
+    recipe_ingredients_deleted: int = 0
 
 
 def validate_ingredient_seeds(seeds: Sequence[IngredientSeed]) -> None:
@@ -54,6 +72,47 @@ def load_ingredient_seeds(path: Path) -> list[IngredientSeed]:
 
     seeds = [IngredientSeed.model_validate(item) for item in raw]
     validate_ingredient_seeds(seeds)
+    return seeds
+
+
+def validate_recipe_seeds(seeds: Sequence[RecipeSeed]) -> None:
+    """Reject duplicate recipe names in one catalog."""
+
+    names = [seed.name for seed in seeds]
+    if len(names) != len(set(names)):
+        raise ValueError("Recipe seed catalog contains duplicate recipe names")
+
+
+def validate_recipe_ingredients(
+    recipe_seeds: Sequence[RecipeSeed],
+    ingredient_seeds: Sequence[IngredientSeed],
+) -> None:
+    """Reject recipe ingredients that are missing from the ingredient catalog."""
+
+    known_ingredients = {seed.canonical_name for seed in ingredient_seeds}
+    for recipe in recipe_seeds:
+        missing = sorted(
+            {
+                item.ingredient
+                for item in recipe.ingredients
+                if item.ingredient not in known_ingredients
+            }
+        )
+        if missing:
+            raise ValueError(
+                f"Recipe {recipe.name!r} references unknown ingredients: {', '.join(missing)}"
+            )
+
+
+def load_recipe_seeds(path: Path) -> list[RecipeSeed]:
+    """Load and validate the recipe JSON catalog."""
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        raise ValueError("Recipe seed file must contain a JSON list")
+
+    seeds = [RecipeSeed.model_validate(item) for item in raw]
+    validate_recipe_seeds(seeds)
     return seeds
 
 
@@ -114,16 +173,128 @@ def seed_ingredients(session: Session, seeds: Sequence[IngredientSeed]) -> SeedR
     )
 
 
-def main() -> None:
-    """Seed the configured database from the checked-in catalog."""
+def seed_recipes(session: Session, seeds: Sequence[RecipeSeed]) -> RecipeSeedResult:
+    """Idempotently upsert seed recipes and reconcile their ingredient rows."""
 
-    seeds = load_ingredient_seeds(DEFAULT_SEEDS_DIR / "ingredients.json")
+    ingredient_repository = IngredientRepository(session)
+    recipe_repository = RecipeRepository(session)
+    ingredient_ids: dict[str, UUID] = {}
+    recipes_created = 0
+    recipes_updated = 0
+    recipe_ingredients_created = 0
+    recipe_ingredients_updated = 0
+    recipe_ingredients_deleted = 0
+
+    def resolve_ingredient(name: str) -> UUID:
+        if name not in ingredient_ids:
+            ingredient = ingredient_repository.get_by_canonical_name(name)
+            if ingredient is None:
+                raise ValueError(
+                    f"Recipe ingredient {name!r} does not exist; seed ingredients first"
+                )
+            ingredient_ids[name] = ingredient.id
+        return ingredient_ids[name]
+
+    for seed in seeds:
+        recipe = recipe_repository.get_by_name_and_source(seed.name, SourceType.CURATED)
+        if recipe is None:
+            recipe = recipe_repository.add(
+                Recipe(
+                    name=seed.name,
+                    source_type=SourceType.CURATED,
+                    extraction_status=ExtractionStatus.NOT_APPLICABLE,
+                )
+            )
+            recipes_created += 1
+        else:
+            recipes_updated += 1
+
+        recipe.description = seed.description
+        recipe.cuisine = seed.cuisine
+        recipe.difficulty = seed.difficulty
+        recipe.cooking_time_minutes = seed.cooking_time_minutes
+        recipe.servings = seed.servings
+        recipe.source_reference = seed.source_reference
+        recipe.source_url = seed.source_url
+        recipe.extraction_status = ExtractionStatus.NOT_APPLICABLE
+        recipe.verification_status = seed.verification_status
+        recipe.reviewed_by = seed.reviewed_by
+        recipe.reviewed_at = seed.reviewed_at
+
+        resolved_ingredients = [
+            (item, resolve_ingredient(item.ingredient)) for item in seed.ingredients
+        ]
+        desired_ids = {ingredient_id for _, ingredient_id in resolved_ingredients}
+
+        loaded_recipe = recipe_repository.get_with_ingredients(recipe.id)
+        if loaded_recipe is None:
+            raise RuntimeError(f"Recipe {seed.name!r} disappeared during seeding")
+
+        existing_by_ingredient: dict[UUID, RecipeIngredient] = {}
+        for existing_item in list(loaded_recipe.ingredients):
+            if (
+                existing_item.ingredient_id not in desired_ids
+                or existing_item.ingredient_id in existing_by_ingredient
+            ):
+                loaded_recipe.ingredients.remove(existing_item)
+                recipe_ingredients_deleted += 1
+            else:
+                existing_by_ingredient[existing_item.ingredient_id] = existing_item
+
+        for item, ingredient_id in resolved_ingredients:
+            recipe_ingredient = existing_by_ingredient.get(ingredient_id)
+            if recipe_ingredient is None:
+                recipe_ingredient = RecipeIngredient(
+                    recipe=loaded_recipe,
+                    ingredient_id=ingredient_id,
+                )
+                session.add(recipe_ingredient)
+                recipe_ingredients_created += 1
+            else:
+                recipe_ingredients_updated += 1
+
+            recipe_ingredient.role = item.role
+            recipe_ingredient.quantity = item.quantity
+            recipe_ingredient.unit = item.unit
+            recipe_ingredient.amount_text = item.amount_text
+            recipe_ingredient.notes = item.notes
+
+        session.flush()
+
+    return RecipeSeedResult(
+        recipes_created=recipes_created,
+        recipes_updated=recipes_updated,
+        recipe_ingredients_created=recipe_ingredients_created,
+        recipe_ingredients_updated=recipe_ingredients_updated,
+        recipe_ingredients_deleted=recipe_ingredients_deleted,
+    )
+
+
+def main() -> None:
+    """Seed the configured database from the checked-in catalogs."""
+
+    ingredient_seeds = load_ingredient_seeds(DEFAULT_SEEDS_DIR / "ingredients.json")
+    recipe_seeds = load_recipe_seeds(DEFAULT_SEEDS_DIR / "recipes.json")
+    validate_recipe_ingredients(recipe_seeds, ingredient_seeds)
+
     with session_scope() as session:
-        result = seed_ingredients(session, seeds)
+        ingredient_result = seed_ingredients(session, ingredient_seeds)
+        recipe_result = seed_recipes(session, recipe_seeds)
+
     print(
         "Seeded ingredients: "
-        f"created={result.ingredients_created}, updated={result.ingredients_updated}; "
-        f"aliases: created={result.aliases_created}, updated={result.aliases_updated}"
+        f"created={ingredient_result.ingredients_created}, "
+        f"updated={ingredient_result.ingredients_updated}; "
+        f"aliases: created={ingredient_result.aliases_created}, "
+        f"updated={ingredient_result.aliases_updated}"
+    )
+    print(
+        "Seeded recipes: "
+        f"created={recipe_result.recipes_created}, "
+        f"updated={recipe_result.recipes_updated}; "
+        f"ingredients: created={recipe_result.recipe_ingredients_created}, "
+        f"updated={recipe_result.recipe_ingredients_updated}, "
+        f"deleted={recipe_result.recipe_ingredients_deleted}"
     )
 
 

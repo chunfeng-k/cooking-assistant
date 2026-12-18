@@ -39,23 +39,26 @@ def add_user(session: Session) -> User:
 def test_ingredient_repository_crud_and_alias_lookup(db_session: Session) -> None:
     ingredients = IngredientRepository(db_session)
     aliases = IngredientAliasRepository(db_session)
+    suffix = uuid4().hex
+    canonical_name = f"番茄-{suffix}"
+    alias_name = f"西红柿-{suffix}"
 
     ingredient = ingredients.add(
-        Ingredient(canonical_name="番茄", category="vegetable", default_unit=Unit.PIECE)
+        Ingredient(canonical_name=canonical_name, category="vegetable", default_unit=Unit.PIECE)
     )
     alias = aliases.add(
         IngredientAlias(
             ingredient_id=ingredient.id,
-            alias="西红柿",
-            normalized_alias="西红柿",
+            alias=alias_name,
+            normalized_alias=alias_name,
             locale="zh-CN",
         )
     )
 
     assert ingredients.get(ingredient.id) is ingredient
-    assert ingredients.get_by_canonical_name("番茄") is ingredient
-    assert ingredients.find_by_alias("西红柿", "zh-CN") is ingredient
-    assert aliases.get_by_alias("西红柿", "zh-CN") is alias
+    assert ingredients.get_by_canonical_name(canonical_name) is ingredient
+    assert ingredients.find_by_alias(alias_name, "zh-CN") is ingredient
+    assert aliases.get_by_alias(alias_name, "zh-CN") is alias
     assert ingredient in ingredients.list()
 
     ingredient.category = "fruit"
@@ -69,17 +72,18 @@ def test_ingredient_repository_crud_and_alias_lookup(db_session: Session) -> Non
 
 def test_duplicate_ingredient_name_raises_integrity_error(db_session: Session) -> None:
     ingredients = IngredientRepository(db_session)
-    ingredients.add(Ingredient(canonical_name="鸡蛋"))
+    name = f"鸡蛋-{uuid4()}"
+    ingredients.add(Ingredient(canonical_name=name))
 
     with pytest.raises(IntegrityError):
-        ingredients.add(Ingredient(canonical_name="鸡蛋"))
+        ingredients.add(Ingredient(canonical_name=name))
 
     db_session.rollback()
 
 
 def test_user_and_inventory_repository_crud(db_session: Session) -> None:
     user = add_user(db_session)
-    ingredient = add_ingredient(db_session, "鸡蛋")
+    ingredient = add_ingredient(db_session)
     inventories = UserInventoryRepository(db_session)
     users = UserRepository(db_session)
 
@@ -170,13 +174,13 @@ def test_referenced_ingredient_cannot_be_deleted(db_session: Session) -> None:
 def test_recipe_repository_loads_and_cascades_ingredient_requirements(
     db_session: Session,
 ) -> None:
-    ingredient = add_ingredient(db_session, "鸡胸肉")
+    ingredient = add_ingredient(db_session)
     recipes = RecipeRepository(db_session)
     recipe_ingredients = RecipeIngredientRepository(db_session)
 
     recipe = recipes.add(
         Recipe(
-            name="宫保鸡丁",
+            name=f"宫保鸡丁-{uuid4()}",
             source_type=SourceType.CURATED,
             verification_status=VerificationStatus.VERIFIED,
             servings=2,
@@ -208,7 +212,7 @@ def test_recipe_ingredient_quantity_requires_unit(db_session: Session) -> None:
     ingredient = add_ingredient(db_session)
     recipe = RecipeRepository(db_session).add(
         Recipe(
-            name="测试菜谱",
+            name=f"测试菜谱-{uuid4()}",
             source_type=SourceType.LLM_GENERATED,
             verification_status=VerificationStatus.DRAFT,
         )
@@ -232,8 +236,8 @@ def test_recipe_ingredient_quantity_requires_unit(db_session: Session) -> None:
 def test_substitution_repository_and_self_substitution_constraint(
     db_session: Session,
 ) -> None:
-    first = add_ingredient(db_session, "鸡胸肉")
-    second = add_ingredient(db_session, "鸡腿肉")
+    first = add_ingredient(db_session)
+    second = add_ingredient(db_session)
     substitutions = IngredientSubstitutionRepository(db_session)
 
     substitution = substitutions.add(

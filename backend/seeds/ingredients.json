@@ -364,5 +364,11 @@
     "category": "干货",
     "default_unit": "g",
     "aliases": []
+  },
+  {
+    "canonical_name": "可乐",
+    "category": "饮料",
+    "default_unit": "ml",
+    "aliases": [{ "alias": "可口可乐" }, { "alias": "百事可乐" }]
   }
 ]

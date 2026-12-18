@@ -33,7 +33,7 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 ## 当前状态
 
-已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试、单位维度/换算模块，以及食材种子目录和可重复导入命令。目前已导入 61 个标准食材和 66 个别名；菜谱种子数据及人工审核仍待完成。
+已完成 Milestone 0 的基础工程脚手架，并完成 Milestone 1 的核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试、单位维度/换算模块，以及食材/菜谱种子目录和可重复导入命令。当前种子包含 62 个标准食材、68 个别名和 20 道菜谱候选；菜谱候选均为 `draft`，需人工审核后才能标记为 `verified`。
 
 T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
 
@@ -53,11 +53,13 @@ docker compose up --build
 - Swagger：http://localhost:8000/docs
 - PostgreSQL：localhost:5432
 
-导入种子数据（可重复执行）：
+导入种子数据（含食材和菜谱候选，可重复执行）：
 
 ```bash
 docker compose exec backend python -m app.seed
 ```
+
+菜谱候选的人工审核流程和清单见 [backend/seeds/README.md](backend/seeds/README.md)。
 
 项目依赖由 Docker 构建。本地直接开发需要 Python 3.12+、Node.js 22.12+ 和 npm。
 
@@ -86,7 +88,9 @@ docker compose exec backend python -m app.seed
 │   │   └── versions/
 │   ├── alembic.ini
 │   ├── seeds/
-│   │   └── ingredients.json
+│   │   ├── README.md
+│   │   ├── ingredients.json
+│   │   └── recipes.json
 │   ├── app/
 │   │   ├── core/
 │   │   │   ├── config.py
