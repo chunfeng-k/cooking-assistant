@@ -99,6 +99,9 @@ def test_recipe_catalog_meets_minimum_and_references_known_ingredients() -> None
     assert len(recipe_seeds) >= 20
     assert all(recipe.source_reference for recipe in recipe_seeds)
     assert all(recipe.servings > 0 for recipe in recipe_seeds)
+    assert all(recipe.verification_status is VerificationStatus.VERIFIED for recipe in recipe_seeds)
+    assert all(recipe.reviewed_by == "chunfeng-k" for recipe in recipe_seeds)
+    assert all(recipe.reviewed_at is not None for recipe in recipe_seeds)
 
 
 def test_full_seed_catalog_is_importable(db_session: Session) -> None:
