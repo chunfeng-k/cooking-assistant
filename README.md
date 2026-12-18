@@ -1,0 +1,140 @@
+# Cooking Assistant（餐饮智能助手）
+
+一个以食材为入口的智能烹饪助手。用户可以输入已有食材或目标菜品，系统帮助用户发现可做菜品、计算缺失食材、生成采购清单，并检索真实的视频教程链接。
+
+## 当前版本目标
+
+V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 Agent、向量数据库或复杂 RAG。
+
+核心原则：
+
+- LLM 负责自然语言理解、意图识别、推荐解释和工具选择；业务规则仍在 Service。
+- Python Service 负责库存匹配、数量换算、缺失食材计算等确定性逻辑。
+- 数据库保存用户库存、标准菜谱和采购清单。
+- 视频链接必须来自真实 Provider 或平台官方搜索入口，不允许由 LLM 编造。
+- Agent 不是业务逻辑的唯一入口；核心 Service 必须可独立测试和调用。
+- V1 以结构化页面为主、单 Agent 助手为辅；助手工具对用户数据只读，用户数据写入必须由用户在结构化界面确认后调用普通 API（见 [ADR-0003](docs/ADR/0003-v1-assistant-and-anonymous-session.md)）。
+- 菜谱发现由独立 `RecipeDiscoveryService` 负责，统一编排内部菜谱库、LLM 候选生成和联网检索；Agent 只通过只读 Tool 调用它。
+- 推荐池只包含 `curated` 且 `verified` 的菜谱；外部候选保持 `draft`，并明确标注来源和“AI 生成/待确认”或“未审核”。
+
+## 默认技术选型
+
+| 层 | 技术 |
+|---|---|
+| 前端 | React + TypeScript + Vite |
+| 后端 | Python 3.12+、FastAPI、Pydantic |
+| ORM / Migration | SQLAlchemy 2.x、Alembic |
+| 数据库 | PostgreSQL |
+| Agent | DeepSeek 兼容 tool calling + `agents/` 内轻量 Tool Loop（不引入 LangChain / LangGraph） |
+| 测试 | pytest、Vitest、Testing Library |
+| 质量 | Ruff、mypy（后端阻塞门禁）、ESLint、Prettier |
+| 本地运行 | Docker Compose |
+| CI | GitHub Actions |
+
+## 当前状态
+
+已完成 Milestone 0 的基础工程脚手架：FastAPI `GET /health`、React + TypeScript + Vite 页面、PostgreSQL + Docker Compose、质量工具配置、基础测试和 GitHub Actions 工作流。
+
+业务功能尚未实现；T009、T050、T073 等外部决策仍待完成，CI 工作流需要推送到 GitHub 后才能完成实际 PR 验证。
+
+## 快速启动
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+首次使用前需要在 `.env` 中填写 LLM 配置（`LLM_PROVIDER`、`LLM_MODEL`、`LLM_API_KEY`、`LLM_BASE_URL`）；真实密钥不要提交到仓库。
+
+默认服务地址（实际端口以 compose 配置为准）：
+
+- 前端：http://localhost:5173
+- API：http://localhost:8000
+- Swagger：http://localhost:8000/docs
+- PostgreSQL：localhost:5432
+
+项目依赖由 Docker 构建。本地直接开发需要 Python 3.12+、Node.js 22.12+ 和 npm。
+
+## 当前仓库结构
+
+```text
+.
+├── AGENTS.md
+├── README.md
+├── .env.example
+├── docker-compose.yml
+├── docs/
+│   ├── PRD.md
+│   ├── ARCHITECTURE.md
+│   ├── DATA_MODEL.md
+│   ├── API_CONTRACTS.md
+│   ├── DOMAIN_RULES.md
+│   ├── TESTING.md
+│   ├── TASKS.md
+│   ├── VIDEO_PROVIDERS.md
+│   └── ADR/
+├── backend/
+│   ├── app/
+│   │   ├── core/
+│   │   │   └── config.py
+│   │   ├── schemas/
+│   │   │   └── health.py
+│   │   ├── main.py
+│   │   └── __init__.py
+│   ├── tests/
+│   │   └── test_health.py
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   └── pyproject.toml
+├── frontend/
+│   ├── src/
+│   │   ├── test/
+│   │   │   └── setup.ts
+│   │   ├── App.css
+│   │   ├── App.test.tsx
+│   │   ├── App.tsx
+│   │   ├── index.css
+│   │   └── main.tsx
+│   ├── .dockerignore
+│   ├── .prettierignore
+│   ├── .prettierrc.json
+│   ├── Dockerfile
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── tsconfig.app.json
+│   ├── tsconfig.json
+│   ├── tsconfig.node.json
+│   └── vite.config.ts
+└── .github/
+    └── workflows/
+        └── ci.yml
+```
+
+## 开发顺序
+
+先阅读 [AGENTS.md](AGENTS.md) 和 [DOMAIN_RULES.md](docs/DOMAIN_RULES.md)，再按 [TASKS.md](docs/TASKS.md) 的顺序执行。每个任务都必须满足对应验收标准，并通过相关测试。
+
+Milestone 0 中的外部平台验证和 Provider 选型是后续任务的决策门槛；不要在未完成结论前先实现依赖它们的代码。
+
+## 当前假设与决策
+
+- V1 是响应式 Web 应用，兼容桌面和手机浏览器。
+- 首批菜谱以常见家常菜为主，先使用可审查的种子数据（至少 50 个标准食材、20 道已审核菜谱），不依赖模型记忆充当权威配料表。
+- 匿名用户使用服务端签发的不透明会话令牌（只保存哈希），通过 Bearer 传递，默认 90 天不活动过期；数据按用户隔离；清除浏览器数据或丢失令牌后无法恢复。V1 提供当前会话数据删除接口；详见 [ADR-0003](docs/ADR/0003-v1-assistant-and-anonymous-session.md)。
+- 对话历史由客户端保存，服务端不存对话；数字和状态以 [DOMAIN_RULES.md](docs/DOMAIN_RULES.md) 为准。
+- 视频平台目标为 Bilibili、抖音；实际接入方式必须先完成 T050/T073 的官方 API 权限、条款和配额验证。若官方接口不可用，V1 可以使用明确标注的平台搜索跳转链接作为回退。
+- 联网菜谱检索需通过 T009 确定合规 Search Provider；若无法确认，`web_retrieved` 在 V1 中禁用并记录 ADR，不阻塞其余核心流程。
+- V1 暂不做图片识别、营养治疗建议、在线下单、自动采购、社交分享。
+- V1 不做注册登录；需要明确匿名数据丢失的影响和当前会话删除行为。
+
+更多细节：
+
+- [PRD](docs/PRD.md)
+- [ARCHITECTURE](docs/ARCHITECTURE.md)
+- [API_CONTRACTS](docs/API_CONTRACTS.md)
+- [DATA_MODEL](docs/DATA_MODEL.md)
+- [DOMAIN_RULES](docs/DOMAIN_RULES.md)
+- [TESTING](docs/TESTING.md)
+- [TASKS](docs/TASKS.md)

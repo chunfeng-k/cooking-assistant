@@ -1,0 +1,182 @@
+# 开发任务清单（按依赖排序）
+
+状态：`[ ]` 待办、`[x]` 完成。一次只领取一个小任务；完成后更新状态。
+
+说明：任务 ID 保持稳定，编号不表示执行顺序；请按本文档的章节顺序执行。新增任务使用未占用的编号。每个 Milestone 的“退出条件”是该阶段进入下一阶段的门槛；未满足时不要开始依赖它的任务。领域规则以 [DOMAIN_RULES.md](DOMAIN_RULES.md) 为准。
+
+## Milestone 0 — 工程基础与关键决策
+
+- [x] T001 创建仓库目录和 README。  
+  验收：目录结构与 README 一致；README 中的文档链接有效；本地启动步骤与后续实现一致。
+- [x] T002 初始化 FastAPI 应用和健康检查 `/health`。  
+  验收：本地和容器启动后 `GET /health` 无鉴权返回 200 及 `{"status":"ok"}`。
+- [x] T003 初始化 React + TypeScript + Vite。  
+  验收：开发服务器可访问；`npm run build` 通过。
+- [x] T004 配置 PostgreSQL、Docker Compose 和 `.env.example`。  
+  验收：一条命令启动前后端和数据库；数据库健康检查通过；`.env.example` 覆盖数据库、LLM、搜索、视频、外部调用超时、限流、Agent 步数/历史限制和会话 TTL 配置；`.env` 被忽略。
+- [x] T005 配置 Ruff、mypy、pytest、ESLint、Prettier、Vitest。  
+  验收：后端 Ruff/mypy/pytest 与前端 lint/format/typecheck/Vitest 命令可运行；README、TESTING 与任务中的命令一致；mypy 作为后端阻塞门禁（V1 覆盖 `app/`）。
+- [ ] T006 配置 GitHub Actions。  
+  验收：PR 自动运行后端 Ruff/format/mypy/pytest、前端 lint/typecheck/test/build；使用 PostgreSQL 服务执行 Alembic upgrade；任一失败阻塞合并。
+- [x] T007 记录并确认 V1 交互入口、写入确认、Agent 会话与匿名会话决策。  
+  验收：ADR-0003 已列入仓库；PRD、ARCHITECTURE、API_CONTRACTS、DOMAIN_RULES、TASKS、README 中的 Agent 入口、客户端会话、写入确认、Tool 边界和匿名令牌方案一致。
+- [ ] T009 完成联网菜谱检索的 Search Provider 选型与合规验证。  
+  验收：记录候选 Provider 的可用性、条款、费用、配额及元数据存储许可；确定一个可用 Provider 或明确记录无可用方案；必要时按决策延期 `web_retrieved` 并同步 PRD/TASKS。
+- [ ] T050 完成 Bilibili、抖音的视频接口可行性验证。  
+  验收：分别核实官方搜索/展示接口、应用授权、配额、条款、地区限制和未登录/不可播放内容处理；输出验证记录。
+- [ ] T073 形成视频 Provider 接入决策记录。  
+  验收：确定首个视频 Provider 和回退顺序；明确具体视频结果与平台搜索跳转链接的区分、UI 标识和 PRD 验收；VIDEO_PROVIDERS、PRD 与 API 契约同步。
+
+Milestone 0 退出条件：T007 确认；T009、T050、T073 均有书面结论；若视频平台都不可用，回退方案已纳入验收标准；若搜索 Provider 不可用，`web_retrieved` 已在范围内明确处理。
+
+## Milestone 1 — 数据基础、单位与种子数据
+
+- [ ] T010 创建 Ingredient、IngredientAlias、User、UserInventory ORM 模型。  
+  验收：字段、唯一约束和数量状态约束符合 DATA_MODEL；User 只保存匿名令牌哈希、不保存明文；数量使用 Decimal/Numeric。
+- [ ] T012 创建 Recipe、RecipeIngredient、IngredientSubstitution 模型。  
+  验收：包含来源与审核字段、`role`、数值/定性用量表示、替代约束；符合 DATA_MODEL；不使用 `substitution_group` 代替替代关系。
+- [ ] T011 配置 Alembic 首个 migration。  
+  验收：从空数据库执行 `alembic upgrade head` 成功；CI 执行迁移；初始 schema 包含 T010/T012 的模型与约束。
+- [ ] T014 实现 Repository 和基础 CRUD 测试。  
+  验收：基础查询/写入/事务测试通过；唯一约束和外键错误可预期；Repository 不包含业务规则。
+- [ ] T030 实现单位维度与换算模块。  
+  验收：支持 g/kg、ml/l、piece 的维度换算；使用 Decimal；支持明确的中文单位（克/千克/公斤/斤/两、毫升/升、个/只/枚）；不明确的“勺/碗/把/适量”不猜测；不同维度不换算；测试覆盖 DOMAIN_RULES 第 1 节。
+- [ ] T013 准备首批人工审核的种子食材和菜谱数据。  
+  验收：至少 50 个标准食材、20 道已审核菜谱；每道菜谱有来源说明、食材角色、用量/定性用量和份数；`curated` 种子数据全部为 `verified`；种子可重复执行且可 diff；审核人和审核时间可追溯。
+
+Milestone 1 退出条件：迁移可从空库重建；单位与种子数据测试通过；数据层不依赖外部服务。
+
+## Milestone 2 — 匿名会话、食材解析与库存
+
+- [ ] T008 实现匿名会话签发、认证依赖和数据隔离。  
+  验收：`POST /sessions` 生成高熵随机令牌，数据库只保存哈希；业务接口通过 Bearer 令牌识别用户，无效/过期返回 401；所有用户资源按令牌用户过滤；不接受客户端 `user_id`；`DELETE /sessions/current` 级联删除数据并撤销令牌；令牌不写日志。
+- [ ] T081 实现外部调用安全与可靠性基线。  
+  验收：外部 HTTP 调用具备连接/读取超时、有限重试和降级；网页抓取仅允许 https，拒绝私网/保留地址和非法重定向，限制响应大小；匿名请求限流并返回 429/Retry-After；密钥不进入日志；提示注入防护规则落地；测试覆盖。
+- [ ] T020 定义 IngredientParseResult Pydantic Schema。  
+  验收：包含原始文本、ingredient_id（可空）、名称、标准名、数量、单位、数量状态、解析状态、候选和 confidence；`needs_review` 规则明确；无法识别项不被静默丢弃；解析不写库。
+- [ ] T021 实现食材文本解析 Provider 接口和实现。  
+  验收：确定性词典/别名/规则优先；LLM 仅作可选补充且输出经过 Schema 校验；区间、模糊量、未知单位标记 `needs_review` 或未知；不保存库存；测试覆盖中文单位、别名和未知项。
+- [ ] T025 实现标准食材查询接口。  
+  验收：`GET /ingredients` 支持 q/limit；按标准名和别名匹配并稳定排序；需要令牌；参数越界返回 422；不自动创建食材。
+- [ ] T022 实现解析结果确认保存接口。  
+  验收：只有用户显式确认的 `POST /inventory/items` 才写入；校验 ingredient_id、数量和单位的一致性；同一用户同一食材为“设定最终数量”的 upsert；不自动由解析接口触发保存；重复提交不产生重复库存行。
+- [ ] T023 实现库存查询、更新、删除 API。  
+  验收：`GET /inventory`、`PATCH /inventory/items/{id}`、`DELETE /inventory/items/{id}` 符合契约；PATCH 保持数量状态不变量；只能操作当前用户资源，越权返回 404；测试覆盖。
+- [ ] T024 实现别名归一化和解析异常测试。  
+  验收：别名映射到同一个标准食材；解析异常项有明确状态；至少 20 条预设输入测试（含歧义、未识别、未知数量、中文单位）；无法识别项不得被丢弃或静默猜成精确值。
+- [ ] T074 实现匿名会话缺失、重置和跨用户隔离测试。  
+  验收：无/无效/过期令牌返回 401；跨用户读取、修改、删除库存返回 404；删除会话后旧令牌失效、数据被级联删除；越权测试覆盖。采购清单的隔离测试在 T043 中补齐。
+
+Milestone 2 退出条件：无 LLM 条件下完成文本解析到用户确认保存；跨用户隔离测试全部通过；无越权访问；外部调用安全基线（超时、限流、URL 校验）已建立。
+
+## Milestone 3 — 菜谱发现、匹配与推荐
+
+- [ ] T069 接入 DeepSeek Provider Adapter。  
+  验收：模型名/密钥/超时来自配置；结构化输出经 Pydantic 校验；Mock Provider 测试成功、超时、错误和无密钥场景；不硬编码凭据；不记录密钥。
+- [ ] T075 定义 RecipeDiscoveryService 的输入/输出 Schema 与来源策略接口。  
+  验收：Schema 和 SourceStrategy/Provider 接口明确；可脱离 Agent 和服务端会话，通过 Fake Repository/Provider 单元测试；来源、审核和元数据字段完整。
+- [ ] T070 实现菜谱来源策略。  
+  验收：实现 curated / llm_generated / web_retrieved 来源策略和回退顺序；来源类型和元数据正确；外部候选保持 draft，不得自动 verified；测试 fallback 顺序。
+- [ ] T071 实现联网菜谱检索适配层。  
+  验收：仅使用 T009 确定的合规 Search Provider；保存真实来源 URL、标题、检索时间和提取状态；不把 LLM 生成的 URL 当来源；遵守条款和抓取限制；失败/超时按决策降级。
+- [ ] T072 实现菜谱候选字段校验和人工确认状态机。  
+  验收：候选统一 Schema 校验；配料映射到已有 Ingredient，未知配料标为待确认且不自动建食材；状态只允许 draft/reviewed/verified；任何用户 API 或 Agent 路径都不能把外部候选转为 verified；审核记录审核人/时间；V1 不提供后台审核 UI。
+- [ ] T076 实现 RecipeDiscoveryService 的 V1 顺序和降级。  
+  验收：优先 curated，按需回退到 llm_generated / web_retrieved；外部失败不编造结果；外部候选不进入推荐池；来源标记、审核状态和元数据正确；Fake Provider 测试覆盖。
+- [ ] T077 准备已审核的食材替代规则并接入匹配。  
+  验收：IngredientSubstitution 有经审核种子；匹配结果返回可替代项；替代只做提示，不自动换算数量、不自动扣减；未审核替代不参与判定；测试覆盖。
+- [ ] T031 实现 required/optional/seasoning 匹配规则。  
+  验收：按 DOMAIN_RULES 判定每条食材需求和菜谱整体状态（ready/adaptable/missing_required/needs_confirmation）及优先级；可选食材缺失不阻断可制作；未知数量/单位不兼容/用量未知为需确认；测试覆盖所有状态。
+- [ ] T032 实现库存与菜谱匹配 Service。  
+  验收：使用标准食材 ID、单位换算和 Decimal；不依赖 LLM；可在无 LLM 环境单测；输出每项结果和菜谱整体状态。
+- [ ] T033 实现推荐 API 和单菜谱匹配查询 API。  
+  验收：`POST /recipes/recommend` 只返回 curated+verified 菜谱；`GET /recipes/{id}/match` 返回同一匹配摘要结构；字段符合 API 契约；LLM 不可用时仍能返回确定性结果。
+- [ ] T034 编写匹配边界和回归测试。  
+  验收：覆盖库存充足/不足/缺失、未知数量、单位不兼容、可选缺失、替代、用量未知、无库存、无菜谱、优先级冲突。
+- [ ] T035 接入 LLM 生成推荐解释（不参与最终数量计算）。  
+  验收：解释与确定性匹配结果一致；LLM 失败/超时/输出非法时使用确定性模板；不得生成或修正数量、替代关系或匹配状态。
+- [ ] T078 实现菜谱发现 API。  
+  验收：`POST /recipes/discover` 按菜名先查 curated，再按策略回退；返回来源、审核状态和警告；外部失败给出降级说明；外部候选不得标 verified；可与详情、匹配和采购清单串联。
+
+Milestone 3 退出条件：无 LLM/无外部 Provider 时推荐闭环仍可运行；外部候选有明确来源与审核状态；匹配规则测试通过。
+
+## Milestone 4 — 采购清单
+
+- [ ] T040 实现目标菜品配料与库存比较。  
+  验收：按 requested_servings / recipe_servings 缩放；按标准 ID 和兼容单位比较；未审核菜谱、用量未知、数量未知、单位不可兼容均标记需确认且不给精确数；结果符合 DOMAIN_RULES 第 6 节。
+- [ ] T041 实现 ShoppingList / ShoppingListItem 模型与迁移。  
+  验收：字段包含来源快照、来源份数、item_status、reason、purchased 和 client_request_id 去重约束；删除/级联行为符合 DATA_MODEL。
+- [ ] T042 实现采购清单创建、查询和勾选 API。  
+  验收：`POST /shopping-lists` 在用户确认后创建并支持 `client_request_id` 幂等；提供 `GET /shopping-lists`、`GET /shopping-lists/{id}`、`PATCH .../items/{id}`；越权返回 404；不自动修改库存。
+- [ ] T043 编写清单边界和回归测试。  
+  验收：覆盖未知数量、单位不兼容、未审核菜谱、缩放/四舍五入规则、清单快照、可选食材、幂等和跨用户隔离。
+
+Milestone 4 退出条件：清单可以创建、查询和勾选；不产生伪造的精确数量；快照和幂等测试通过。
+
+## Milestone 5 — 视频检索
+
+- [ ] T051 定义 VideoSearchProvider 接口和统一响应 Schema。  
+  验收：包含 provider、external_id、title、url、thumbnail_url、channel_title、published_at、result_kind；区分 `video` 与 `search_page`；Fake Provider 测试。
+- [ ] T052 实现首个 Provider Adapter（或平台搜索回退 Adapter）。  
+  验收：按 T073 决策实现；处理认证、分页、限流和字段映射；不未经许可抓取；视频 URL 来自 Provider 或平台官方搜索 URL 格式。
+- [ ] T053 实现视频搜索 API、超时和无结果处理。  
+  验收：`GET /videos/search` 支持 q/limit/recipe_id；响应符合契约；Provider 失败/无结果/限流有明确降级或错误；不伪造视频。
+- [ ] T054 编写链接真实性和回退测试。  
+  验收：测试所有 `result_kind=video` 的链接均来自 Provider 返回；回退链接标记为 `search_page` 且使用平台官方搜索格式；测试 https/host 校验、超时、限流和未授权访问。
+
+Milestone 5 退出条件：至少一种视频链路可用或按 ADR 完成回退；链接真实性测试通过；视频结果与平台搜索链接在 UI/API 中可区分。
+
+## Milestone 6 — Agent 与前端闭环
+
+- [ ] T060 定义 Agent 输入输出、消息历史限制、意图和 UI 动作类型。  
+  验收：消息/动作 Schema 与 API 契约一致；Agent 动作只是 UI 建议，不执行写入；不保存服务端对话。
+- [ ] T061 实现 Tool Adapter，复用现有 Service。  
+  验收：工具对用户数据只读；有工具白名单和参数 Schema；`parse_ingredients` 不写库；不提供库存/采购清单写工具；不复制业务逻辑。
+- [ ] T062 实现单 Agent Tool Loop。  
+  验收：使用 DeepSeek 工具调用与轻量循环（不引入 LangChain/LangGraph）；白名单、最大步数、超时、参数校验和一个错误降级齐全；外部内容不能改变指令；LLM 不可用时明确失败；Mock LLM 测试覆盖。
+- [ ] T079 实现 Agent API。  
+  验收：`POST /agent/messages` 符合契约；Bearer 鉴权；仅接受 user/assistant 历史和长度限制；服务端不存对话；返回 reply/actions/sources/degraded；动作须经前端确认后调用普通 API；限流和错误处理正确。
+- [ ] T080 实现匿名会话初始化和前端助手入口/面板。  
+  验收：前端创建和携带匿名令牌；支持清除当前数据；助手面板在本地保存最近消息并可清除；展示动作建议、来源和警告；调用普通确认接口完成写入；无服务端对话；错误/降级和移动端可用。
+- [ ] T063 实现前端库存录入和确认界面。  
+  验收：可输入文本并展示解析结果；可修改食材映射、数量、单位、未知状态；未识别项不能静默保存；确认前显示覆盖已有库存的影响；保存后列表更新；移动端可用。
+- [ ] T064 实现菜品推荐、目标菜品发现和详情页面。  
+  验收：展示 match_status、已拥有/缺失必需/缺失调料/可选/待确认/可替代项、解释、来源和审核状态/警告；外部候选不显示为已验证；可查看菜谱详情并基于当前库存查看匹配。
+- [ ] T065 实现采购清单界面。  
+  验收：按份数创建清单；展示待购/需确认/原因/可选建议；可勾选购买状态；空状态和错误提示；不自动修改库存；移动端可用。
+- [ ] T066 实现视频结果列表和外链跳转。  
+  验收：展示真实标题、来源平台、原始链接和可用的封面/频道信息；区分具体视频与平台搜索跳转；外链安全属性；无结果/失败明确提示；移动端可用。
+
+Milestone 6 退出条件：表单路径和助手路径都能走通核心流程；所有用户数据写入都经过用户确认；对话不落服务端。
+
+## Milestone 7 — 验收与回归
+
+- [ ] T067 完成端到端用户流程测试。  
+  验收：覆盖流程 A、B 和助手流程；确认前不写库；LLM、搜索、视频 Provider 不可用时，库存/匹配/清单核心流程仍可用；前端集成测试和构建通过；真实浏览器关键流程走查在 T082 记录。
+- [ ] T068 建立并运行首批 Agent Evals 用例。  
+  验收：至少 20 条固定用例，覆盖意图、缺信息追问、工具调用、来源标注和禁止行为；记录模型/Provider、提示词版本和运行结果；禁止类行为（编造链接、绕过确认写入、越权、把外部候选标为 verified）为 0；核心意图/工具选择正确率 ≥ 90%；工具参数 Schema 合法率 100%。
+- [ ] T082 执行首轮人工验收并记录 PRD 成功指标。  
+  验收：按 PRD 第 8 节执行 20 条解析、20 个匹配组合、10 个视频用例和 Agent Evals，记录结果与偏差；浏览器走查覆盖移动端和基本可访问性（键盘操作、表单标签、对比度）；阻断级问题清零或明确记录；交付说明包含遗留问题。
+
+Milestone 7 退出条件：PRD 成功指标有记录；阻断级问题清零；形成首轮验收结论。
+
+## Definition of Done
+
+每项任务必须满足：
+
+1. 有明确代码改动和验收结果；实现符合任务描述和验收标准。
+2. 输入输出经过 Schema 校验；API 契约和 OpenAPI 同步更新。
+3. 对应测试通过；新增 Service 逻辑有单元测试，新增 API 有成功、参数错误、资源不存在/越权测试。
+4. Ruff、ESLint、Prettier、mypy（后端阻塞）和格式检查通过。
+5. 文档同步：PRD、ARCHITECTURE、DATA_MODEL、API_CONTRACTS、DOMAIN_RULES、ADR 或 TASKS 中受影响的文档已更新。
+6. 涉及用户资源时验证匿名用户隔离；涉及外部调用时验证超时、失败降级和安全边界。
+7. 未引入密钥、虚构外部数据或未声明依赖；未覆盖用户已有修改。
+
+## 已确认决策
+
+- LLM：DeepSeek；通过 LLM Provider Adapter 调用。
+- Agent：V1 单 Agent + 多 Tool；结构化页面为主、助手为辅；客户端保存对话历史；工具对用户数据只读；写操作由用户确认后调用普通 API（ADR-0003）。
+- 匿名用户：服务端签发不透明令牌，只存哈希，Bearer 传递，90 天不活动过期；清除浏览器数据会丢失访问能力（ADR-0003）。
+- 视频平台目标：Bilibili、抖音；是否使用官方接口以及回退顺序由 T050/T073 决策。
+- 联网菜谱检索：需通过 T009 确定合规 Search Provider；否则禁用该来源并按 ADR 处理。
+- 菜谱来源与审核、匹配状态、单位、库存覆盖和清单状态：以 DOMAIN_RULES 为准。
