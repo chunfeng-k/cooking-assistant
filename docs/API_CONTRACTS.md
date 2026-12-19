@@ -166,7 +166,9 @@ Base URL：`/api/v1`
 }
 ```
 - `items` 非空；同一批次内不允许重复 `ingredient_id`。
+- `ingredient_id` 必须对应已有标准食材；不存在时返回 422 `VALIDATION_ERROR`，不自动创建食材。
 - 数量状态不变量：`known` 时 `quantity` 和 `unit` 都必须存在；`unknown` 时 `quantity` 必须为 `null`（`unit` 可保留）。
+- 返回的数量使用规范十进制字符串，去掉无意义的尾零。
 - 保存语义是“设定最终数量”：同一用户同一食材已有记录时，覆盖数量、单位和数量状态；不是累加。
 - `expiry_date` 只在请求中提供时更新；传 `null` 表示清空。对已有记录未提供该字段时保持原值。
 - 响应 200（批量 upsert 的最终结果）：

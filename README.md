@@ -35,7 +35,7 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 已完成 Milestone 0 与 Milestone 1：核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试、单位维度/换算模块，以及食材/菜谱种子目录和可重复导入命令。当前种子包含 62 个标准食材、68 个别名和 20 道菜谱；20 道菜谱已由 `chunfeng-k` 于 2026-12-18 人工审核并全部标记为 `verified`。
 
-已完成外部方案决策（T009/T050/T073）：联网菜谱检索使用 DeepSeek Search API；Bilibili 作为 V1 唯一视频平台，使用 DeepSeek Search 的 B 站视频结果并回退官方搜索页；抖音已移除，详见 [ADR-0004](docs/ADR/0004-search-and-video-providers.md)。同时已开始 Milestone 2，并完成匿名会话签发、Bearer 认证、当前会话删除接口、外部调用安全基线（T081），以及食材解析 Schema、确定性解析 Provider、`POST /api/v1/ingredients/parse` 候选接口和 `GET /api/v1/ingredients` 标准食材查询接口。CI 工作流已在 GitHub Actions 上运行通过。
+已完成外部方案决策（T009/T050/T073）：联网菜谱检索使用 DeepSeek Search API；Bilibili 作为 V1 唯一视频平台，使用 DeepSeek Search 的 B 站视频结果并回退官方搜索页；抖音已移除，详见 [ADR-0004](docs/ADR/0004-search-and-video-providers.md)。同时已开始 Milestone 2，并完成匿名会话签发、Bearer 认证、当前会话删除接口、外部调用安全基线（T081），以及食材解析 Schema、确定性解析 Provider、`POST /api/v1/ingredients/parse` 候选接口、`GET /api/v1/ingredients` 标准食材查询接口和库存保存/查询/更新/删除接口。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -96,6 +96,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── deps.py
 │   │   │   ├── errors.py
 │   │   │   ├── ingredients.py
+│   │   │   ├── inventory.py
 │   │   │   ├── middleware.py
 │   │   │   └── sessions.py
 │   │   ├── core/
@@ -121,12 +122,14 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── health.py
 │   │   │   ├── ingredient.py
 │   │   │   ├── ingredient_parse.py
+│   │   │   ├── inventory.py
 │   │   │   ├── seeds.py
 │   │   │   └── session.py
 │   │   ├── services/
 │   │   │   ├── aliases.py
 │   │   │   ├── ingredient_parsing.py
 │   │   │   ├── ingredient_search.py
+│   │   │   ├── inventory.py
 │   │   │   ├── sessions.py
 │   │   │   └── units.py
 │   │   ├── seed.py
@@ -138,6 +141,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_health.py
 │   │   ├── test_ingredient_parsing.py
 │   │   ├── test_ingredient_search.py
+│   │   ├── test_inventory.py
 │   │   ├── test_models.py
 │   │   ├── test_rate_limit.py
 │   │   ├── test_repositories.py
