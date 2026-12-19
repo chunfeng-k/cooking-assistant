@@ -1,0 +1,293 @@
+export type Unit = 'g' | 'kg' | 'ml' | 'l' | 'piece'
+export type QuantityStatus = 'known' | 'unknown'
+export type IngredientParseStatus = 'recognized' | 'needs_review' | 'unrecognized'
+export type VideoResultKind = 'video' | 'search_page'
+export type VideoSearchMode = 'provider_results' | 'platform_search'
+
+export interface SessionResponse {
+  token: string
+  token_type: 'Bearer'
+  idle_timeout_days: number
+}
+
+export interface IngredientCandidate {
+  ingredient_id: string
+  canonical_name: string
+}
+
+export interface IngredientParseItem {
+  raw_text: string
+  ingredient_id: string | null
+  name: string
+  canonical_name: string | null
+  quantity: string | null
+  unit: Unit | null
+  amount_text: string | null
+  quantity_status: QuantityStatus
+  status: IngredientParseStatus
+  candidates: IngredientCandidate[]
+  confidence: number
+}
+
+export interface IngredientParseResult {
+  items: IngredientParseItem[]
+  needs_review: boolean
+  message: string | null
+}
+
+export interface InventoryItem {
+  id: string
+  ingredient_id: string
+  canonical_name: string
+  quantity: string | null
+  unit: Unit | null
+  quantity_status: QuantityStatus
+  expiry_date: string | null
+  updated_at: string
+}
+
+export interface InventoryResponse {
+  items: InventoryItem[]
+}
+
+export interface InventoryItemInput {
+  ingredient_id: string
+  quantity: string | null
+  unit: Unit | null
+  quantity_status: QuantityStatus
+  expiry_date: string | null
+}
+
+export interface InventoryUpdateRequest {
+  quantity: string | null
+  unit: Unit | null
+  quantity_status: QuantityStatus
+  expiry_date: string | null
+}
+
+export interface VideoSearchItem {
+  result_kind: VideoResultKind
+  provider: string
+  external_id: string | null
+  title: string
+  url: string
+  thumbnail_url: string | null
+  channel_title: string | null
+  published_at: string | null
+}
+
+export interface VideoSearchResponse {
+  mode: VideoSearchMode
+  provider: string
+  items: VideoSearchItem[]
+  message: string | null
+}
+
+export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
+export class ApiRequestError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.code = code
+  }
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status === 401
+}
+
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+  return '操作失败，请稍后重试。'
+}
+
+export interface CookingApi {
+  createSession(): Promise<SessionResponse>
+  deleteCurrentSession(token: string): Promise<void>
+  parseIngredients(token: string, text: string): Promise<IngredientParseResult>
+  listInventory(token: string): Promise<InventoryResponse>
+  saveInventoryItems(token: string, items: InventoryItemInput[]): Promise<InventoryResponse>
+  updateInventoryItem(
+    token: string,
+    itemId: string,
+    update: InventoryUpdateRequest,
+  ): Promise<InventoryItem>
+  deleteInventoryItem(token: string, itemId: string): Promise<void>
+  searchVideos(token: string, query: string, limit: number): Promise<VideoSearchResponse>
+}
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+
+interface RequestOptions {
+  method?: string
+  token?: string
+  body?: unknown
+}
+
+export class HttpCookingApi implements CookingApi {
+  readonly baseUrl: string
+  private readonly fetchImpl: FetchLike | undefined
+
+  constructor(baseUrl: string = API_BASE_URL, fetchImpl?: FetchLike) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '')
+    this.fetchImpl = fetchImpl
+  }
+
+  createSession(): Promise<SessionResponse> {
+    return this.request<SessionResponse>('/sessions', { method: 'POST' })
+  }
+
+  deleteCurrentSession(token: string): Promise<void> {
+    return this.request<void>('/sessions/current', { method: 'DELETE', token })
+  }
+
+  parseIngredients(token: string, text: string): Promise<IngredientParseResult> {
+    return this.request<IngredientParseResult>('/ingredients/parse', {
+      method: 'POST',
+      token,
+      body: { text },
+    })
+  }
+
+  listInventory(token: string): Promise<InventoryResponse> {
+    return this.request<InventoryResponse>('/inventory', { token })
+  }
+
+  saveInventoryItems(token: string, items: InventoryItemInput[]): Promise<InventoryResponse> {
+    return this.request<InventoryResponse>('/inventory/items', {
+      method: 'POST',
+      token,
+      body: { items },
+    })
+  }
+
+  updateInventoryItem(
+    token: string,
+    itemId: string,
+    update: InventoryUpdateRequest,
+  ): Promise<InventoryItem> {
+    return this.request<InventoryItem>(`/inventory/items/${itemId}`, {
+      method: 'PATCH',
+      token,
+      body: update,
+    })
+  }
+
+  deleteInventoryItem(token: string, itemId: string): Promise<void> {
+    return this.request<void>(`/inventory/items/${itemId}`, {
+      method: 'DELETE',
+      token,
+    })
+  }
+
+  searchVideos(token: string, query: string, limit: number): Promise<VideoSearchResponse> {
+    const params = new URLSearchParams({ q: query })
+    params.set('limit', String(limit))
+    return this.request<VideoSearchResponse>(`/videos/search?${params.toString()}`, { token })
+  }
+
+  private resolveFetcher(): FetchLike {
+    if (this.fetchImpl) {
+      return this.fetchImpl
+    }
+    if (typeof fetch === 'undefined') {
+      throw new ApiRequestError(0, 'NETWORK_ERROR', '当前浏览器不支持网络请求。')
+    }
+    return fetch.bind(globalThis)
+  }
+
+  private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    if (options.token) {
+      headers.Authorization = `Bearer ${options.token}`
+    }
+    const init: RequestInit = {
+      method: options.method ?? 'GET',
+      headers,
+      credentials: 'omit',
+    }
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      init.body = JSON.stringify(options.body)
+    }
+
+    let response: Response
+    try {
+      response = await this.resolveFetcher()(`${this.baseUrl}/api/v1${path}`, init)
+    } catch (error) {
+      if (error instanceof ApiRequestError) {
+        throw error
+      }
+      throw new ApiRequestError(0, 'NETWORK_ERROR', '无法连接后端服务，请确认后端已启动。')
+    }
+
+    if (!response.ok) {
+      throw await toApiRequestError(response)
+    }
+    if (response.status === 204) {
+      return undefined as T
+    }
+    try {
+      return (await response.json()) as T
+    } catch {
+      throw new ApiRequestError(
+        response.status,
+        'INVALID_RESPONSE',
+        '后端返回内容不是有效的 JSON。',
+      )
+    }
+  }
+}
+
+export const cookingApi = new HttpCookingApi()
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function detailMessage(detail: unknown): string | null {
+  if (!Array.isArray(detail)) {
+    return null
+  }
+  const messages = detail
+    .map((entry) => (isRecord(entry) && typeof entry.msg === 'string' ? entry.msg : null))
+    .filter((message): message is string => message !== null)
+  return messages.length > 0 ? messages.join('；') : null
+}
+
+async function toApiRequestError(response: Response): Promise<ApiRequestError> {
+  let code = `HTTP_${response.status}`
+  let message =
+    response.status === 429 ? '请求过于频繁，请稍后重试。' : `请求失败（HTTP ${response.status}）`
+
+  try {
+    const payload: unknown = await response.json()
+    if (isRecord(payload)) {
+      const error = payload.error
+      if (isRecord(error)) {
+        if (typeof error.code === 'string') {
+          code = error.code
+        }
+        if (typeof error.message === 'string') {
+          message = error.message
+        }
+      } else {
+        const validationMessage = detailMessage(payload.detail)
+        if (validationMessage) {
+          message = validationMessage
+        }
+      }
+    }
+  } catch {
+    // Keep the fallback message when the error response is not JSON.
+  }
+
+  return new ApiRequestError(response.status, code, message)
+}
