@@ -245,8 +245,11 @@ Base URL：`/api/v1`
 - `missing_optional_ingredients`：缺失或不足的可选食材。
 - `needs_confirmation_ingredients`：因库存数量未知、单位不可兼容或菜谱用量未知而无法判定的食材。
 - `substitutable_ingredients`：在缺失必需食材中，存在已审核替代食材的项和替代列表。
-- 每个食材项至少包含 `ingredient_id`、`canonical_name`、`role`、`status`；`status` 取值为 `enough`、`insufficient`、`missing` 或 `needs_confirmation`。适用时包含 `required_quantity`、`unit`、`amount_text`、`inventory_quantity`、`inventory_unit`。
-- `explanation` 为可读解释；当解释由 LLM 生成但失效时，返回确定性模板并在 `degraded` 中标记。
+- 每个食材项至少包含 `ingredient_id`、`canonical_name`、`role`、`status`；`status` 取值为 `enough`、`insufficient`、`missing` 或 `needs_confirmation`。适用时包含 `required_quantity`、`unit`、`amount_text`、`inventory_quantity`、`inventory_unit`。`substitutable_ingredients` 的每项在上述结构之外增加 `substitutes`：
+  - `substitutes` 列出当前库存中可用的已审核替代食材，每项包含 `ingredient_id`、`canonical_name`、`inventory_quantity`、`inventory_unit`；替代食材数量不参与换算或自动扣减。
+  - 替代食材需要当前库存中存在且数量已知为正数；未审核或数量未知/为零的替代不进入可用替代列表。
+  - `substitutable_ingredients` 中的项仍保留其直接匹配结果（通常为 `missing` 或 `insufficient`），不会从 `missing_required_ingredients` 中删除。
+- `explanation` 为可读解释；当前 V1 使用确定性模板，因此 `degraded=false`。后续接入 LLM 解释时，生成失败必须回退到确定性模板并在 `degraded` 中标记，不得改变匹配状态或数量。
 
 状态与优先级见 `DOMAIN_RULES.md`，前端不得重新定义状态语义。
 
@@ -262,6 +265,8 @@ Base URL：`/api/v1`
 ```
 - `limit` 默认 10，范围 1–50；`preferences` 可选。
 - 推荐池只包含 `source_type=curated` 且 `verification_status=verified` 的菜谱。
+- 推荐结果按 `ready` → `adaptable` → `needs_confirmation` → `missing_required` 排序，同状态按菜名和 id 稳定排序，再应用 `limit`。
+- 提供 `preferences.max_cooking_time_minutes` 时，只保留烹饪时间已知且不超过上限的菜谱；时间未知的菜谱不进入该筛选结果。
 - 响应 200：
 ```json
 {

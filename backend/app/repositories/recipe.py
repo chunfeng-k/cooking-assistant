@@ -23,12 +23,32 @@ class RecipeRepository(SqlAlchemyRepository[Recipe]):
         return self.session.scalar(statement)
 
     def get_with_ingredients(self, recipe_id: UUID) -> Recipe | None:
-        """Load a recipe together with its ingredient requirements."""
+        """Load a recipe together with its ingredient requirements and ingredients."""
 
         statement = (
-            select(Recipe).options(selectinload(Recipe.ingredients)).where(Recipe.id == recipe_id)
+            select(Recipe)
+            .options(
+                selectinload(Recipe.ingredients).selectinload(RecipeIngredient.ingredient),
+            )
+            .where(Recipe.id == recipe_id)
         )
         return self.session.scalar(statement)
+
+    def list_recommendable_with_ingredients(self) -> list[Recipe]:
+        """Load all curated and verified recipes with their ingredient requirements."""
+
+        statement = (
+            select(Recipe)
+            .options(
+                selectinload(Recipe.ingredients).selectinload(RecipeIngredient.ingredient),
+            )
+            .where(
+                Recipe.source_type == SourceType.CURATED,
+                Recipe.verification_status == VerificationStatus.VERIFIED,
+            )
+            .order_by(Recipe.name, Recipe.id)
+        )
+        return list(self.session.scalars(statement))
 
     def search_curated(self, query: str, limit: int) -> list[Recipe]:
         """Search verified curated recipes by name or description."""

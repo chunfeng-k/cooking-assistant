@@ -69,3 +69,13 @@ class IngredientSubstitutionRepository(SqlAlchemyRepository[IngredientSubstituti
             IngredientSubstitution.ingredient_id == ingredient_id
         )
         return list(self.session.scalars(statement))
+
+    def list_reviewed(self) -> list[IngredientSubstitution]:
+        """Load reviewed substitutions together with their substitute ingredients."""
+
+        statement = (
+            select(IngredientSubstitution)
+            .options(selectinload(IngredientSubstitution.substitute_ingredient))
+            .where(IngredientSubstitution.is_reviewed.is_(True))
+        )
+        return list(self.session.scalars(statement))
