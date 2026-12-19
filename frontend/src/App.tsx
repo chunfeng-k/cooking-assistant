@@ -1,80 +1,269 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { cookingApi, getErrorMessage, isUnauthorized } from './api/client'
+import type { CookingApi, SessionResponse } from './api/client'
+import { InventoryPanel } from './components/InventoryPanel'
+import { VideoSearchPanel } from './components/VideoSearchPanel'
+import { SESSION_TOKEN_STORAGE_KEY } from './config'
 import './App.css'
 
-const modules = [
-  {
-    name: '库存',
-    description: '用自然语言录入食材，确认后保存到库存。',
-  },
-  {
-    name: '推荐',
-    description: '根据现有食材匹配标准菜谱，查看缺失和待确认项。',
-  },
-  {
-    name: '发现菜品',
-    description: '输入目标菜品，优先查找标准菜谱，再按来源策略回退。',
-  },
-  {
-    name: '采购清单',
-    description: '汇总缺失食材，区分确定数量和需要确认的项目。',
-  },
-  {
-    name: '视频',
-    description: '检索真实教程链接，并明确区分视频结果与平台搜索入口。',
-  },
-]
+type SessionStatus = 'connecting' | 'ready' | 'error' | 'expired'
+type Tab = 'inventory' | 'video'
+type SessionTokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-function App() {
+interface AppProps {
+  api?: CookingApi
+  storage?: SessionTokenStorage
+}
+
+function App({ api = cookingApi, storage = window.localStorage }: AppProps = {}) {
+  const [token, setToken] = useState<string | null>(() =>
+    storage.getItem(SESSION_TOKEN_STORAGE_KEY),
+  )
+  const [sessionStatus, setSessionStatus] = useState<SessionStatus>(() =>
+    token ? 'ready' : 'connecting',
+  )
+  const [sessionError, setSessionError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<Tab>('inventory')
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [resetting, setResetting] = useState(false)
+  const creatingSessionRef = useRef<Promise<SessionResponse> | null>(null)
+
+  useEffect(() => {
+    if (token || sessionStatus !== 'connecting') {
+      return
+    }
+    let active = true
+    if (!creatingSessionRef.current) {
+      creatingSessionRef.current = api.createSession()
+    }
+    const pending = creatingSessionRef.current
+    void pending
+      .then((session) => {
+        if (!active) {
+          return
+        }
+        creatingSessionRef.current = null
+        storage.setItem(SESSION_TOKEN_STORAGE_KEY, session.token)
+        setToken(session.token)
+        setSessionStatus('ready')
+      })
+      .catch((caughtError: unknown) => {
+        if (!active) {
+          return
+        }
+        creatingSessionRef.current = null
+        setSessionError(getErrorMessage(caughtError))
+        setSessionStatus('error')
+      })
+    return () => {
+      active = false
+    }
+  }, [api, sessionStatus, storage, token])
+
+  const handleUnauthorized = useCallback(() => {
+    creatingSessionRef.current = null
+    storage.removeItem(SESSION_TOKEN_STORAGE_KEY)
+    setToken(null)
+    setSessionStatus('expired')
+    setSessionError('匿名会话已失效。原有库存和采购数据无法恢复，请重新建立会话。')
+    setConfirmReset(false)
+  }, [storage])
+
+  function beginNewSession() {
+    setSessionError(null)
+    setConfirmReset(false)
+    setSessionStatus('connecting')
+  }
+
+  async function handleResetSession() {
+    if (!token) {
+      return
+    }
+    setResetting(true)
+    setSessionError(null)
+    try {
+      await api.deleteCurrentSession(token)
+    } catch (caughtError) {
+      if (isUnauthorized(caughtError)) {
+        creatingSessionRef.current = null
+        storage.removeItem(SESSION_TOKEN_STORAGE_KEY)
+        setToken(null)
+        setSessionStatus('expired')
+        setSessionError('匿名会话已失效，请重新建立会话。')
+        setConfirmReset(false)
+      } else {
+        setSessionError(getErrorMessage(caughtError))
+      }
+      setResetting(false)
+      return
+    }
+
+    creatingSessionRef.current = null
+    storage.removeItem(SESSION_TOKEN_STORAGE_KEY)
+    setToken(null)
+    setActiveTab('inventory')
+    setConfirmReset(false)
+    setSessionStatus('connecting')
+    setResetting(false)
+  }
+
+  const sessionStatusLabel =
+    sessionStatus === 'ready'
+      ? '匿名会话已连接'
+      : sessionStatus === 'connecting'
+        ? '正在连接匿名会话…'
+        : sessionStatus === 'expired'
+          ? '匿名会话已失效'
+          : '无法连接服务'
+
   return (
     <div className="app-shell">
-      <header className="hero">
-        <p className="eyebrow">Milestone 0 · 工程脚手架</p>
-        <h1>Cooking Assistant</h1>
-        <p className="lede">
-          从“冰箱里有什么”到“今天做什么、还缺什么”的烹饪助手。当前已完成前后端、数据库与质量门禁的基础骨架，
-          业务功能会按计划逐步接入。
-        </p>
+      <header className="app-header">
+        <div className="brand">
+          <p className="eyebrow">匿名模式 · 结构化操作优先</p>
+          <h1>Cooking Assistant</h1>
+          <p className="lede">
+            管理现有食材，确认后保存库存；搜索 Bilibili 视频时只展示来自 Provider
+            的真实结果或明确的官方搜索页。
+          </p>
+        </div>
+
+        <div className="session-box">
+          <span
+            className={`session-status session-status--${sessionStatus}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="status-dot" aria-hidden="true" />
+            {sessionStatusLabel}
+          </span>
+
+          {sessionStatus === 'ready' && token && (
+            <div className="session-actions">
+              {confirmReset ? (
+                <>
+                  <span className="session-confirm-text">删除当前库存并重置？</span>
+                  <button
+                    type="button"
+                    className="button button--danger button--small"
+                    onClick={() => void handleResetSession()}
+                    disabled={resetting}
+                  >
+                    {resetting ? '重置中…' : '确认重置'}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--secondary button--small"
+                    onClick={() => {
+                      setConfirmReset(false)
+                      setSessionError(null)
+                    }}
+                    disabled={resetting}
+                  >
+                    取消
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="button button--secondary button--small"
+                  onClick={() => setConfirmReset(true)}
+                >
+                  重置会话
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </header>
 
-      <main>
-        <section aria-labelledby="modules-heading">
-          <h2 id="modules-heading">V1 功能模块</h2>
-          <ul className="module-grid">
-            {modules.map((module) => (
-              <li className="module-card" key={module.name}>
-                <h3>{module.name}</h3>
-                <p>{module.description}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {sessionError && sessionStatus === 'ready' && (
+        <p role="alert" className="alert alert--error">
+          {sessionError}
+        </p>
+      )}
 
-        <section className="status-panel" aria-labelledby="status-heading">
-          <h2 id="status-heading">当前状态</h2>
-          <dl className="status-list">
-            <div>
-              <dt>后端</dt>
-              <dd>
-                FastAPI · <code>GET /health</code> 健康检查
-              </dd>
-            </div>
-            <div>
-              <dt>前端</dt>
-              <dd>React + TypeScript + Vite</dd>
-            </div>
-            <div>
-              <dt>数据库</dt>
-              <dd>PostgreSQL 16 · Docker Compose</dd>
-            </div>
-            <div>
-              <dt>质量门禁</dt>
-              <dd>Ruff · mypy · pytest · ESLint · Prettier · Vitest</dd>
-            </div>
-          </dl>
+      {sessionStatus === 'connecting' && (
+        <section className="state-card" aria-live="polite">
+          <h2>正在建立匿名会话…</h2>
+          <p>首次使用会自动创建一个匿名会话；令牌只保存在当前浏览器。</p>
         </section>
-      </main>
+      )}
+
+      {sessionStatus === 'error' && (
+        <section className="state-card" role="alert">
+          <h2>无法连接后端服务</h2>
+          <p>{sessionError ?? '请确认后端服务已启动。'}</p>
+          <button type="button" className="button" onClick={beginNewSession}>
+            重试连接
+          </button>
+        </section>
+      )}
+
+      {sessionStatus === 'expired' && (
+        <section className="state-card" role="alert">
+          <h2>匿名会话已失效</h2>
+          <p>{sessionError ?? '匿名会话无效或已过期。'}</p>
+          <p>原有库存和采购数据无法恢复，需要重新建立匿名会话。</p>
+          <button type="button" className="button" onClick={beginNewSession}>
+            重新建立匿名会话
+          </button>
+        </section>
+      )}
+
+      {sessionStatus === 'ready' && token && (
+        <>
+          <nav className="nav-tabs" role="tablist" aria-label="功能导航">
+            <button
+              type="button"
+              role="tab"
+              id="inventory-tab"
+              aria-selected={activeTab === 'inventory'}
+              aria-controls="inventory-panel"
+              className={`nav-tab ${activeTab === 'inventory' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('inventory')}
+            >
+              库存
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="video-tab"
+              aria-selected={activeTab === 'video'}
+              aria-controls="video-panel"
+              className={`nav-tab ${activeTab === 'video' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('video')}
+            >
+              视频搜索
+            </button>
+          </nav>
+
+          <main>
+            <div
+              id="inventory-panel"
+              role="tabpanel"
+              aria-labelledby="inventory-tab"
+              hidden={activeTab !== 'inventory'}
+            >
+              <InventoryPanel api={api} token={token} onUnauthorized={handleUnauthorized} />
+            </div>
+            <div
+              id="video-panel"
+              role="tabpanel"
+              aria-labelledby="video-tab"
+              hidden={activeTab !== 'video'}
+            >
+              <VideoSearchPanel api={api} token={token} onUnauthorized={handleUnauthorized} />
+            </div>
+          </main>
+        </>
+      )}
 
       <footer>
-        <p>匿名模式的数据说明与核心功能将在后续里程碑实现。</p>
+        <p>
+          匿名令牌仅保存在此浏览器，清除浏览器数据后将无法恢复原库存。菜谱推荐、菜谱发现和采购清单将在后续版本接入。
+        </p>
       </footer>
     </div>
   )

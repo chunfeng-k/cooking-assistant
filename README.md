@@ -43,6 +43,13 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。CI 工作流已在 GitHub Actions 上运行通过。
 
+前端现在可以直接使用已有后端能力：
+
+- 自动创建并复用匿名会话，令牌保存在浏览器本地；会话失效时明确提示并支持重新建立，重置会话需要确认并会删除当前库存。
+- 库存：输入自然语言食材，解析后确认食材映射、数量、单位和数量状态；保存前显示覆盖已有库存的影响，未识别项不能保存；支持库存编辑和删除。
+- 视频搜索：展示 Provider 返回的 Bilibili 视频标题、平台、链接和可用元数据，明确区分具体视频与官方搜索页回退。
+- 已实现 T063 和 T066；T080 的匿名会话初始化部分已完成，助手面板尚未接入。
+
 ## 快速启动
 
 ```bash
@@ -58,6 +65,8 @@ docker compose up --build
 - API：http://localhost:8000
 - Swagger：http://localhost:8000/docs
 - PostgreSQL：localhost:5432
+
+打开前端后会自动建立匿名会话。开发环境中 Vite 将 `/api` 代理到后端；若独立部署静态前端，请设置 `VITE_API_BASE_URL` 指向后端地址，或在反向代理中转发 `/api`。
 
 导入种子数据（含食材和已审核菜谱，可重复执行）：
 
@@ -174,13 +183,24 @@ docker compose exec backend python -m app.seed
 │   └── pyproject.toml
 ├── frontend/
 │   ├── src/
+│   │   ├── api/
+│   │   │   ├── client.test.ts
+│   │   │   └── client.ts
+│   │   ├── components/
+│   │   │   ├── InventoryPanel.test.tsx
+│   │   │   ├── InventoryPanel.tsx
+│   │   │   ├── VideoSearchPanel.test.tsx
+│   │   │   └── VideoSearchPanel.tsx
 │   │   ├── test/
+│   │   │   ├── fakeApi.ts
 │   │   │   └── setup.ts
 │   │   ├── App.css
 │   │   ├── App.test.tsx
 │   │   ├── App.tsx
+│   │   ├── config.ts
 │   │   ├── index.css
-│   │   └── main.tsx
+│   │   ├── main.tsx
+│   │   └── vite-env.d.ts
 │   ├── .dockerignore
 │   ├── .prettierignore
 │   ├── .prettierrc.json
