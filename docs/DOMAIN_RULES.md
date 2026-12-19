@@ -70,6 +70,7 @@
 - V1 的库存推荐只从 `source_type=curated` 且 `verification_status=verified` 的菜谱中筛选。
 - `llm_generated` / `web_retrieved` 候选即使返回给用户选择，也不能进入该推荐池，除非经过人工审核并转为 `verified`。
 - 推荐结果必须带来源类型、审核状态、匹配状态和解释；解释不得覆盖或改变确定性匹配结论。
+- 推荐解释可由 LLM 生成，但 LLM 输入只限定为确定性匹配事实；LLM 输出仅可替换 `explanation` 文本，不得生成或修改数量、食材状态、`match_status`、来源审核状态或替代关系。LLM 失败/超时/非法输出必须回退确定性解释并显式标记降级。
 
 ## 5. 菜谱来源与审核状态
 

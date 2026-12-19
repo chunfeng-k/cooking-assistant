@@ -249,7 +249,8 @@ Base URL：`/api/v1`
   - `substitutes` 列出当前库存中可用的已审核替代食材，每项包含 `ingredient_id`、`canonical_name`、`inventory_quantity`、`inventory_unit`；替代食材数量不参与换算或自动扣减。
   - 替代食材需要当前库存中存在且数量已知为正数；未审核或数量未知/为零的替代不进入可用替代列表。
   - `substitutable_ingredients` 中的项仍保留其直接匹配结果（通常为 `missing` 或 `insufficient`），不会从 `missing_required_ingredients` 中删除。
-- `explanation` 为可读解释；当前 V1 使用确定性模板，因此 `degraded=false`。后续接入 LLM 解释时，生成失败必须回退到确定性模板并在 `degraded` 中标记，不得改变匹配状态或数量。
+- `explanation` 为可读解释；V1 默认使用确定性模板，推荐/匹配接口可调用 DeepSeek 生成更自然的中文解释。LLM 只能替换 `explanation` 文本，不得改变结构化匹配字段、数量、替代关系或 `match_status`。
+- LLM 解释失败、超时、输出非法、缺失未知或重复 `recipe_id` 时，保留确定性解释并返回 `degraded=true`。
 
 状态与优先级见 `DOMAIN_RULES.md`，前端不得重新定义状态语义。
 
@@ -289,7 +290,7 @@ Base URL：`/api/v1`
   "degraded": false
 }
 ```
-- LLM 不可用时仍返回确定性匹配结果；解释可降级为模板，`degraded=true`。
+- LLM 不可用时仍返回确定性匹配结果；解释降级为确定性模板，`degraded=true`。
 
 ### POST /recipes/discover
 
@@ -390,6 +391,7 @@ Base URL：`/api/v1`
 
 - 认证：需要。使用当前用户库存，返回单个菜谱的匹配摘要（结构同推荐项，但字段 `id` 表示菜谱主键）。
 - 响应 200 包含 `id`、`source_type`、`verification_status`、`match_status`、各类食材列表、`explanation` 和 `degraded`。
+- LLM 解释失败时保留确定性 `explanation` 并设置 `degraded=true`；匹配状态、数量和替代关系不变。
 - 只读；不创建采购清单或库存记录。
 
 ## 5. 采购清单

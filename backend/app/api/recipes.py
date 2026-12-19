@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.exceptions import ApiError
 from app.providers.deepseek_llm import build_deepseek_llm_client
 from app.providers.deepseek_search import build_deepseek_search_client
+from app.providers.recipe_explanation import DeepSeekRecipeExplainer
 from app.providers.recipe_llm import LLMRecipeProvider
 from app.providers.recipe_web import WebRecipeProvider
 from app.repositories import IngredientRepository, RecipeRepository
@@ -30,7 +31,7 @@ from app.services.recipe_discovery import (
     RecipeCandidateProvider,
     RecipeDiscoveryService,
 )
-from app.services.recipe_matching import RecipeMatchingService
+from app.services.recipe_matching import RecipeExplainer, RecipeMatchingService
 
 router = APIRouter(prefix="/api/v1", tags=["recipes"])
 
@@ -68,6 +69,15 @@ RecipeDiscoveryServiceDep = Annotated[
     RecipeDiscoveryService,
     Depends(get_recipe_discovery_service),
 ]
+
+
+def get_recipe_explainer() -> RecipeExplainer:
+    """Build the optional DeepSeek explanation enhancer for matching endpoints."""
+
+    return DeepSeekRecipeExplainer(build_deepseek_llm_client(get_settings()))
+
+
+RecipeExplainerDep = Annotated[RecipeExplainer, Depends(get_recipe_explainer)]
 
 
 @router.post("/recipes/discover", response_model=RecipeDiscoveryResult)
@@ -138,10 +148,11 @@ def recommend_recipes(
     payload: RecipeRecommendationRequest,
     current_user: CurrentUser,
     session: SessionDep,
+    explainer: RecipeExplainerDep,
 ) -> RecipeRecommendationResponse:
     """Recommend curated verified recipes using the current user's inventory."""
 
-    return RecipeMatchingService(session).recommend(current_user, payload)
+    return RecipeMatchingService(session, explainer=explainer).recommend(current_user, payload)
 
 
 @router.get("/recipes/{recipe_id}/match", response_model=RecipeMatchResponse)
@@ -149,10 +160,11 @@ def get_recipe_match(
     recipe_id: UUID,
     current_user: CurrentUser,
     session: SessionDep,
+    explainer: RecipeExplainerDep,
 ) -> RecipeMatchResponse:
     """Return a deterministic match summary for one recipe."""
 
-    match = RecipeMatchingService(session).match(current_user, recipe_id)
+    match = RecipeMatchingService(session, explainer=explainer).match(current_user, recipe_id)
     if match is None:
         raise ApiError(
             code="NOT_FOUND",

@@ -41,7 +41,7 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。
 
-同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。
+同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。推荐与单菜谱匹配的解释已接入 DeepSeek（T035），LLM 只替换解释文本；失败或非法输出回退确定性模板并标记 `degraded=true`。
 
 库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减；经确认的替代规则种子仍待补充（T077）。
 
@@ -147,6 +147,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── providers/
 │   │   │   ├── deepseek_llm.py
 │   │   │   ├── deepseek_search.py
+│   │   │   ├── recipe_explanation.py
 │   │   │   ├── recipe_llm.py
 │   │   │   ├── recipe_web.py
 │   │   │   └── video.py
@@ -196,6 +197,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_recipe_detail_api.py
 │   │   ├── test_recipe_discovery.py
 │   │   ├── test_recipe_discovery_api.py
+│   │   ├── test_recipe_explanation.py
 │   │   ├── test_recipe_matching.py
 │   │   ├── test_recipe_matching_api.py
 │   │   ├── test_recipe_source_providers.py

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Protocol
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -338,13 +339,33 @@ def _explanation(
     return "所有必需食材、调味料和可选食材都已满足。"
 
 
+@dataclass(frozen=True, slots=True)
+class RecipeExplanationResult:
+    """LLM explanation text keyed by recipe id plus an explicit degradation flag."""
+
+    explanations: Mapping[UUID, str]
+    degraded: bool
+
+
+class RecipeExplainer(Protocol):
+    """Optional natural-language enhancer for deterministic match explanations."""
+
+    def explain(self, summaries: Sequence[RecipeMatchSummary]) -> RecipeExplanationResult:
+        """Return explanation text for some or all supplied summaries."""
+
+
 class RecipeMatchingService:
     """Load current-user inventory and match curated or single recipes deterministically."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(
+        self,
+        session: Session,
+        explainer: RecipeExplainer | None = None,
+    ) -> None:
         self._recipes = RecipeRepository(session)
         self._substitutions = IngredientSubstitutionRepository(session)
         self._inventory = InventoryService(session)
+        self._explainer = explainer
 
     def recommend(
         self,
@@ -376,10 +397,8 @@ class RecipeMatchingService:
                 str(summary.id),
             )
         )
-        return RecipeRecommendationResponse(
-            items=summaries[: request.limit],
-            degraded=False,
-        )
+        items, degraded = self._apply_explanations(summaries[: request.limit])
+        return RecipeRecommendationResponse(items=items, degraded=degraded)
 
     def match(self, user: User, recipe_id: UUID) -> RecipeMatchResponse | None:
         """Return one recipe match summary, or None when the recipe does not exist."""
@@ -392,7 +411,24 @@ class RecipeMatchingService:
             self._inventory_snapshot(user),
             self._substitution_snapshot(),
         )
-        return RecipeMatchResponse(**summary.model_dump(), degraded=False)
+        items, degraded = self._apply_explanations([summary])
+        return RecipeMatchResponse(**items[0].model_dump(), degraded=degraded)
+
+    def _apply_explanations(
+        self,
+        summaries: Sequence[RecipeMatchSummary],
+    ) -> tuple[list[RecipeMatchSummary], bool]:
+        if self._explainer is None or not summaries:
+            return list(summaries), False
+        result = self._explainer.explain(summaries)
+        items: list[RecipeMatchSummary] = []
+        for summary in summaries:
+            explanation = result.explanations.get(summary.id)
+            if explanation:
+                items.append(summary.model_copy(update={"explanation": explanation}))
+            else:
+                items.append(summary)
+        return items, result.degraded
 
     def _inventory_snapshot(self, user: User) -> dict[UUID, InventoryInput]:
         return {

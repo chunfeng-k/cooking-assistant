@@ -1,7 +1,8 @@
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.models.enums import (
     IngredientRole,
@@ -9,6 +10,11 @@ from app.models.enums import (
     Unit,
     VerificationStatus,
 )
+
+ExplanationText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+]
 
 
 class RecipeMatchStatus(StrEnum):
@@ -79,6 +85,19 @@ class RecipeMatchResponse(RecipeMatchSummary):
     """Single-recipe match including its explanation degradation flag."""
 
     degraded: bool = False
+
+
+class RecipeExplanationItem(BaseModel):
+    """One LLM explanation for one deterministic recipe match summary."""
+
+    recipe_id: UUID
+    explanation: ExplanationText
+
+
+class RecipeExplanationBatch(BaseModel):
+    """The only fields the LLM may return for explanation generation."""
+
+    explanations: list[RecipeExplanationItem] = Field(default_factory=list)
 
 
 class RecipeMatchPreferences(BaseModel):

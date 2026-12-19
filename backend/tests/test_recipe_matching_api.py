@@ -4,6 +4,8 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.api.recipes import get_recipe_explainer
+from app.main import app
 from app.models.enums import (
     ExtractionStatus,
     IngredientRole,
@@ -19,6 +21,8 @@ from app.repositories import (
     RecipeIngredientRepository,
     RecipeRepository,
 )
+from app.schemas.recipe_match import RecipeMatchSummary
+from app.services.recipe_matching import RecipeExplanationResult
 
 
 def _ingredient(session: Session, label: str) -> Ingredient:
@@ -343,3 +347,88 @@ def test_recommend_api_validates_limit(api_client: TestClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+class FakeRecipeExplainer:
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls: list[list[RecipeMatchSummary]] = []
+
+    def explain(self, summaries):
+        self.calls.append(list(summaries))
+        if self.fail:
+            return RecipeExplanationResult(explanations={}, degraded=True)
+        return RecipeExplanationResult(
+            explanations={summary.id: f"AI 解释：{summary.name}" for summary in summaries},
+            degraded=False,
+        )
+
+
+def test_recommend_api_applies_llm_explanation_without_changing_match_facts(
+    api_client: TestClient,
+    db_session: Session,
+) -> None:
+    ingredient = _ingredient(db_session, "测试解释食材")
+    recipe = _create_recipe(
+        db_session,
+        f"测试解释菜-{uuid4().hex}",
+        [(ingredient, IngredientRole.REQUIRED, Decimal("100"), Unit.GRAM)],
+    )
+    headers = _authenticate(api_client)
+    _save_inventory(
+        api_client,
+        headers,
+        [_inventory_item(ingredient, "200", "g")],
+    )
+    baseline = api_client.post(
+        "/api/v1/recipes/recommend",
+        json={"limit": 50},
+        headers=headers,
+    )
+    baseline_item = next(item for item in baseline.json()["items"] if item["id"] == str(recipe.id))
+
+    explainer = FakeRecipeExplainer()
+    app.dependency_overrides[get_recipe_explainer] = lambda: explainer
+    response = api_client.post(
+        "/api/v1/recipes/recommend",
+        json={"limit": 50},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["degraded"] is False
+    item = next(item for item in payload["items"] if item["id"] == str(recipe.id))
+    assert item["explanation"] == f"AI 解释：{recipe.name}"
+    assert {key: value for key, value in item.items() if key != "explanation"} == {
+        key: value for key, value in baseline_item.items() if key != "explanation"
+    }
+    assert explainer.calls
+    assert all(summary.id for summary in explainer.calls[0])
+
+
+def test_match_api_degrades_to_deterministic_explanation_when_llm_fails(
+    api_client: TestClient,
+    db_session: Session,
+) -> None:
+    ingredient = _ingredient(db_session, "测试解释降级")
+    recipe = _create_recipe(
+        db_session,
+        f"测试解释降级菜-{uuid4().hex}",
+        [(ingredient, IngredientRole.REQUIRED, Decimal("100"), Unit.GRAM)],
+    )
+    headers = _authenticate(api_client)
+    baseline = api_client.get(f"/api/v1/recipes/{recipe.id}/match", headers=headers)
+    deterministic_explanation = baseline.json()["explanation"]
+
+    explainer = FakeRecipeExplainer(fail=True)
+    app.dependency_overrides[get_recipe_explainer] = lambda: explainer
+    response = api_client.get(f"/api/v1/recipes/{recipe.id}/match", headers=headers)
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["degraded"] is True
+    assert payload["explanation"] == deterministic_explanation
+    assert payload["match_status"] == "missing_required"
+    assert payload["missing_required_ingredients"][0]["status"] == "missing"
+    assert explainer.calls
