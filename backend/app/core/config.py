@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     database_url: str | None = None
     session_ttl_days: int = Field(default=90, ge=1)
+    rate_limit_per_minute: int = Field(default=60, ge=1)
+    external_connect_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    external_read_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    external_max_attempts: int = Field(default=2, ge=1, le=5)
+    external_retry_backoff_seconds: float = Field(default=0.2, ge=0, le=5)
+    web_fetch_max_bytes: int = Field(default=1_000_000, ge=1)
+    web_fetch_max_redirects: int = Field(default=3, ge=0, le=10)
 
 
 @lru_cache(maxsize=1)

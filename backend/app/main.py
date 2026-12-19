@@ -2,14 +2,23 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import api_error_handler
+from app.api.middleware import RateLimitMiddleware
 from app.api.sessions import router as sessions_router
 from app.core.config import get_settings
 from app.core.exceptions import ApiError
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.schemas.health import HealthResponse
 
 settings = get_settings()
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
+app.add_middleware(
+    RateLimitMiddleware,
+    limiter=SlidingWindowRateLimiter(
+        limit=settings.rate_limit_per_minute,
+        window_seconds=60,
+    ),
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
