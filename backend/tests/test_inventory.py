@@ -1,13 +1,15 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.enums import Unit
+from app.models.user import User
 from app.repositories import IngredientRepository, UserInventoryRepository, UserRepository
 from app.schemas.seeds import IngredientSeed
 from app.seed import seed_ingredients
-from app.services.sessions import hash_session_token
+from app.services.sessions import SessionService, hash_session_token
 
 
 def _seed_inventory_ingredients(db_session: Session) -> dict[str, UUID]:
@@ -278,6 +280,89 @@ def test_inventory_patch_preserves_quantity_state_and_expiry_semantics(
         json={},
     )
     assert empty.status_code == 422
+
+
+def test_inventory_requires_valid_session(
+    api_client: TestClient,
+    db_session: Session,
+) -> None:
+    ids = _seed_inventory_ingredients(db_session)
+
+    missing = api_client.get("/api/v1/inventory")
+    assert missing.status_code == 401
+    assert missing.json()["error"]["code"] == "UNAUTHORIZED"
+
+    invalid = api_client.get(
+        "/api/v1/inventory",
+        headers={"Authorization": "Bearer invalid-session-token"},
+    )
+    assert invalid.status_code == 401
+
+    issued = SessionService(db_session).create_anonymous_session()
+    issued.user.last_active_at = datetime.now(UTC) - timedelta(days=issued.idle_timeout_days + 1)
+    db_session.flush()
+    expired = api_client.get(
+        "/api/v1/inventory",
+        headers={"Authorization": f"Bearer {issued.token}"},
+    )
+    assert expired.status_code == 401
+
+    missing_write = api_client.post(
+        "/api/v1/inventory/items",
+        json={
+            "items": [
+                {
+                    "ingredient_id": str(ids["eggs"]),
+                    "quantity": "2",
+                    "unit": "piece",
+                    "quantity_status": "known",
+                }
+            ]
+        },
+    )
+    assert missing_write.status_code == 401
+
+
+def test_deleting_session_cascades_inventory_and_invalidates_token(
+    api_client: TestClient,
+    db_session: Session,
+) -> None:
+    ids = _seed_inventory_ingredients(db_session)
+    headers, token = _authenticate(api_client)
+    user = UserRepository(db_session).get_by_token_hash(hash_session_token(token))
+    assert user is not None
+    user_id = user.id
+
+    created = api_client.post(
+        "/api/v1/inventory/items",
+        headers=headers,
+        json={
+            "items": [
+                {
+                    "ingredient_id": str(ids["eggs"]),
+                    "quantity": "2",
+                    "unit": "piece",
+                    "quantity_status": "known",
+                }
+            ]
+        },
+    )
+    assert created.status_code == 200
+
+    deleted = api_client.delete("/api/v1/sessions/current", headers=headers)
+    assert deleted.status_code == 204
+
+    assert UserRepository(db_session).get_by_token_hash(hash_session_token(token)) is None
+    assert db_session.get(User, user_id) is None
+    assert UserInventoryRepository(db_session).list_by_user(user_id) == []
+
+    stale = api_client.get("/api/v1/inventory", headers=headers)
+    assert stale.status_code == 401
+
+    new_headers, _ = _authenticate(api_client)
+    reset = api_client.get("/api/v1/inventory", headers=new_headers)
+    assert reset.status_code == 200
+    assert reset.json()["items"] == []
 
 
 def test_inventory_delete_and_cross_user_isolation(
