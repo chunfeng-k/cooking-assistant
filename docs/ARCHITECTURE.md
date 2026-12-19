@@ -105,7 +105,7 @@ V1 的服务内部采用简单、可测试的策略：
 
 1. 优先查询内部 `curated` 且 `verified` 的标准菜谱。
 2. 没有合适结果时，可请求 LLM 生成候选，标记 `llm_generated`。
-3. 可选地通过经确认合规的 Search Provider 联网检索真实网页，标记 `web_retrieved`，保存标题、来源 URL、检索时间和提取状态。若 T009 找不到合规 Provider，V1 禁用该来源并记录 ADR，不阻塞其余流程。
+3. 按 T009 决策通过 DeepSeek Search API 联网检索真实网页，标记 `web_retrieved`，保存标题、来源 URL、检索时间和提取状态；来源 URL 必须来自 Provider 返回值。
 4. 通过统一 Schema 校验外部候选，并将配料映射到已有 `Ingredient`；无法映射的项进入待确认，不自动创建食材。
 5. 模型生成或网页提取的结果在审核前保持 `draft`，不得标记为 `verified`。V1 的人工审核通过维护者评审/种子文件完成，不提供后台审核 UI。
 6. 外部候选可以保存为 `draft` Recipe 供详情和用户选择，但不进入推荐池；推荐池只包含 `curated` 且 `verified` 的菜谱。
@@ -119,7 +119,7 @@ V1 只实现一个服务和必要的 Provider Adapter，不实现多搜索引擎
 - 结果使用 `result_kind` 区分具体的视频结果（`video`）和平台搜索跳转链接（`search_page`）；两者不得混为一谈。
 - 平台适配器处理认证、分页、限流、字段映射和 URL 校验。
 - 视频类 URL 必须来自 Provider 返回；平台搜索链接必须使用平台官方搜索 URL 格式，并在界面标注为“平台搜索”。
-- 首个 Provider、接入方式和回退顺序由 T050/T073 的决策记录确定。开发前必须核实官方 API 的权限、用途、配额和平台条款；没有合规官方接口时，不采用未经许可的爬取方式。
+- 首个 Provider、接入方式和回退顺序见 ADR-0004：Bilibili 使用 DeepSeek Search 的站内视频结果，失败或无结果时回退 Bilibili 官方搜索页。暂不申请 Bilibili 官方授权，也不采用未经许可的爬取方式。
 - Provider 不可用或无结果时，应按决策实现的回退方式处理；不得伪造视频结果。
 
 ## 8. 安全、可靠性与降级
@@ -146,6 +146,6 @@ V1 只实现一个服务和必要的 Provider Adapter，不实现多搜索引擎
 ## 11. 已确认的供应商与用户模式
 
 - LLM Provider：DeepSeek。通过统一 LLM Adapter 封装，避免业务层直接依赖供应商 SDK。
-- Video Providers：目标平台为 Bilibili 与抖音；分别核实官方 API 能力后再确定首个 Provider 和回退方案。V1 允许明确标注的平台搜索跳转链接作为回退。
-- Search Provider：联网菜谱检索使用经合规确认的搜索 Provider（T009）；若不可用，该来源在 V1 禁用。
+- Video Providers：V1 仅面向 Bilibili（抖音已移除）；首个 Provider 使用 DeepSeek Search 的 B 站视频结果，失败或无结果回退 Bilibili 官方搜索页 `search_page`；不依赖 B 站官方授权，也不把 `dsh-web-scout` 作为生产依赖（ADR-0004）。
+- Search Provider：联网菜谱检索使用 DeepSeek Search API，复用现有 DeepSeek API Key；Search/Fetch 按成功请求计费，外部调用需遵守 T081 的安全基线（ADR-0004）。
 - V1 无注册登录：采用服务端签发的匿名会话令牌。数据跨设备不可同步；清除浏览器数据或丢失令牌后无法恢复。V1 提供当前会话数据删除接口。

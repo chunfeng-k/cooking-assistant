@@ -35,7 +35,7 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 已完成 Milestone 0 与 Milestone 1：核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试、单位维度/换算模块，以及食材/菜谱种子目录和可重复导入命令。当前种子包含 62 个标准食材、68 个别名和 20 道菜谱；20 道菜谱已由 `chunfeng-k` 于 2026-12-18 人工审核并全部标记为 `verified`。
 
-同时已开始 Milestone 2，并完成匿名会话签发、Bearer 认证和当前会话删除接口。T009、T050、T073 等外部决策仍待完成。CI 工作流已在 GitHub Actions 上运行通过。
+已完成外部方案决策（T009/T050/T073）：联网菜谱检索使用 DeepSeek Search API；Bilibili 作为 V1 唯一视频平台，使用 DeepSeek Search 的 B 站视频结果并回退官方搜索页；抖音已移除，详见 [ADR-0004](docs/ADR/0004-search-and-video-providers.md)。同时已开始 Milestone 2，并完成匿名会话签发、Bearer 认证和当前会话删除接口。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -172,8 +172,9 @@ Milestone 0 中的外部平台验证和 Provider 选型是后续任务的决策�
 - 首批菜谱以常见家常菜为主，先使用可审查的种子数据（至少 50 个标准食材、20 道已审核菜谱），不依赖模型记忆充当权威配料表。
 - 匿名用户使用服务端签发的不透明会话令牌（只保存哈希），通过 Bearer 传递，默认 90 天不活动过期；数据按用户隔离；清除浏览器数据或丢失令牌后无法恢复。V1 提供当前会话数据删除接口；详见 [ADR-0003](docs/ADR/0003-v1-assistant-and-anonymous-session.md)。
 - 对话历史由客户端保存，服务端不存对话；数字和状态以 [DOMAIN_RULES.md](docs/DOMAIN_RULES.md) 为准。
-- 视频平台目标为 Bilibili、抖音；实际接入方式必须先完成 T050/T073 的官方 API 权限、条款和配额验证。若官方接口不可用，V1 可以使用明确标注的平台搜索跳转链接作为回退。
-- 联网菜谱检索需通过 T009 确定合规 Search Provider；若无法确认，`web_retrieved` 在 V1 中禁用并记录 ADR，不阻塞其余核心流程。
+- 视频平台仅保留 Bilibili（抖音已移除）；B 站搜索由 DeepSeek Search 的站内结果实现，失败或无结果时回退 Bilibili 官方搜索页，不将 `dsh-web-scout` 作为生产依赖。
+- 联网菜谱检索使用 DeepSeek Search API，复用现有 DeepSeek API Key；Search/Fetch 按成功请求计费（ADR-0004）。
+- 更多外部方案决策详见 [ADR-0004](docs/ADR/0004-search-and-video-providers.md)。
 - V1 暂不做图片识别、营养治疗建议、在线下单、自动采购、社交分享。
 - V1 不做注册登录；需要明确匿名数据丢失的影响和当前会话删除行为。
 

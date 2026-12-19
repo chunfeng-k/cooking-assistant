@@ -20,12 +20,15 @@
   验收：PR 自动运行后端 Ruff/format/mypy/pytest、前端 lint/typecheck/test/build；配置 PostgreSQL 服务；Alembic upgrade 步骤在 T011 提供 `alembic.ini` 后自动生效；任一失败阻塞合并。
 - [x] T007 记录并确认 V1 交互入口、写入确认、Agent 会话与匿名会话决策。  
   验收：ADR-0003 已列入仓库；PRD、ARCHITECTURE、API_CONTRACTS、DOMAIN_RULES、TASKS、README 中的 Agent 入口、客户端会话、写入确认、Tool 边界和匿名令牌方案一致。
-- [ ] T009 完成联网菜谱检索的 Search Provider 选型与合规验证。  
-  验收：记录候选 Provider 的可用性、条款、费用、配额及元数据存储许可；确定一个可用 Provider 或明确记录无可用方案；必要时按决策延期 `web_retrieved` 并同步 PRD/TASKS。
-- [ ] T050 完成 Bilibili、抖音的视频接口可行性验证。  
-  验收：分别核实官方搜索/展示接口、应用授权、配额、条款、地区限制和未登录/不可播放内容处理；输出验证记录。
-- [ ] T073 形成视频 Provider 接入决策记录。  
-  验收：确定首个视频 Provider 和回退顺序；明确具体视频结果与平台搜索跳转链接的区分、UI 标识和 PRD 验收；VIDEO_PROVIDERS、PRD 与 API 契约同步。
+- [x] T009 完成联网菜谱检索的 Search Provider 选型与合规验证。  
+  验收：记录候选 Provider 的可用性、条款、费用、配额及元数据存储许可；确定一个可用 Provider 或明确记录无可用方案；必要时按决策延期 `web_retrieved` 并同步 PRD/TASKS。  
+  决策（2026-12-19）：选用 DeepSeek Search API（复用现有 DeepSeek API Key）；Search/Fetch 按成功请求计费，账户级 QPS 以官方文档为准；V1 只保存必要的来源元数据和来源快照，不长期缓存完整正文。详见 ADR-0004。
+- [x] T050 完成 Bilibili 视频搜索可行性与替代方案验证（抖音已移除）。  
+  验收：核实 Bilibili 官方搜索/展示接口的授权、配额、条款和地区限制；验证通用搜索发现 B 站视频的可行性；输出验证记录和替代路径。  
+  验证（2026-12-19）：Bilibili 官方公开关键词搜索能力未确认，暂不申请官方授权；改用 DeepSeek Search API 的 B 站结果并保留官方搜索页回退；抖音已由产品决定移除。详见 ADR-0004。
+- [x] T073 形成视频 Provider 接入决策记录。  
+  验收：确定首个视频 Provider 和回退顺序；明确具体视频结果与平台搜索跳转链接的区分、UI 标识和 PRD 验收；VIDEO_PROVIDERS、PRD 与 API 契约同步。  
+  决策（2026-12-19）：首个 Provider 为 `bilibili`（DeepSeek Search 站内结果过滤），失败或无结果回退 Bilibili 官方搜索页 `search_page`；不使用 `dsh-web-scout` 作为生产依赖。
 
 Milestone 0 退出条件：T007 确认；T009、T050、T073 均有书面结论；若视频平台都不可用，回退方案已纳入验收标准；若搜索 Provider 不可用，`web_retrieved` 已在范围内明确处理。
 
@@ -178,6 +181,6 @@ Milestone 7 退出条件：PRD 成功指标有记录；阻断级问题清零；�
 - LLM：DeepSeek；通过 LLM Provider Adapter 调用。
 - Agent：V1 单 Agent + 多 Tool；结构化页面为主、助手为辅；客户端保存对话历史；工具对用户数据只读；写操作由用户确认后调用普通 API（ADR-0003）。
 - 匿名用户：服务端签发不透明令牌，只存哈希，Bearer 传递，90 天不活动过期；清除浏览器数据会丢失访问能力（ADR-0003）。
-- 视频平台目标：Bilibili、抖音；是否使用官方接口以及回退顺序由 T050/T073 决策。
-- 联网菜谱检索：需通过 T009 确定合规 Search Provider；否则禁用该来源并按 ADR 处理。
+- 视频平台目标：Bilibili；抖音已移除（2026-12-19）。首个 Provider 使用 DeepSeek Search 的 B 站结果，失败或无结果回退 B 站官方搜索页；不申请官方授权（ADR-0004）。
+- 联网菜谱检索：DeepSeek Search API（复用现有 DeepSeek API Key）；按成功请求计费；不长期缓存完整正文（ADR-0004）。
 - 菜谱来源与审核、匹配状态、单位、库存覆盖和清单状态：以 DOMAIN_RULES 为准。
