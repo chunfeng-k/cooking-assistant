@@ -57,10 +57,12 @@ Milestone 1 退出条件：迁移可从空库重建；单位与种子数据测�
 - [x] T081 实现外部调用安全与可靠性基线。  
   验收：外部 HTTP 调用具备连接/读取超时、有限重试和降级；网页抓取仅允许 https，拒绝私网/保留地址和非法重定向，限制响应大小；匿名请求限流并返回 429/Retry-After；密钥不进入日志；提示注入防护规则落地；测试覆盖。  
   实现（2026-12-19）：新增安全 HTTPS 客户端（超时、有限重试、仅 https、拒绝私网/保留地址和非法重定向、响应大小限制）、API 限流中间件（429/Retry-After）及外部内容不可信包装；当前限流为单进程内存实现，多实例部署需替换为共享存储。
-- [ ] T020 定义 IngredientParseResult Pydantic Schema。  
-  验收：包含原始文本、ingredient_id（可空）、名称、标准名、数量、单位、数量状态、解析状态、候选和 confidence；`needs_review` 规则明确；无法识别项不被静默丢弃；解析不写库。
-- [ ] T021 实现食材文本解析 Provider 接口和实现。  
-  验收：确定性词典/别名/规则优先；LLM 仅作可选补充且输出经过 Schema 校验；区间、模糊量、未知单位标记 `needs_review` 或未知；不保存库存；测试覆盖中文单位、别名和未知项。
+- [x] T020 定义 IngredientParseResult Pydantic Schema。  
+  验收：包含原始文本、ingredient_id（可空）、名称、标准名、数量、单位、数量状态、解析状态、候选和 confidence；`needs_review` 规则明确；无法识别项不被静默丢弃；解析不写库。  
+  实现（2026-12-19）：新增 `IngredientParseResult`、`IngredientParseItem` 和候选 Schema；`needs_review` 在任一解析项不是 `recognized` 时为 true。
+- [x] T021 实现食材文本解析 Provider 接口和实现。  
+  验收：确定性词典/别名/规则优先；LLM 仅作可选补充且输出经过 Schema 校验；区间、模糊量、未知单位标记 `needs_review` 或未知；不保存库存；测试覆盖中文单位、别名和未知项。  
+  实现（2026-12-19）：新增 `IngredientParseProvider` 接口和确定性词典/别名/规则 Provider；接入 `POST /api/v1/ingredients/parse`；V1 未启用 LLM 补充解析，测试覆盖中文数量/单位、别名、区间、模糊量、未知食材和歧义候选。
 - [ ] T025 实现标准食材查询接口。  
   验收：`GET /ingredients` 支持 q/limit；按标准名和别名匹配并稳定排序；需要令牌；参数越界返回 422；不自动创建食材。
 - [ ] T022 实现解析结果确认保存接口。  

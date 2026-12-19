@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.models.ingredient import Ingredient, IngredientAlias, IngredientSubstitution
 from app.repositories.base import SqlAlchemyRepository
@@ -16,6 +17,16 @@ class IngredientRepository(SqlAlchemyRepository[Ingredient]):
 
         statement = select(Ingredient).where(Ingredient.canonical_name == canonical_name)
         return self.session.scalar(statement)
+
+    def list_with_aliases(self) -> list[Ingredient]:
+        """Load the ingredient dictionary together with all aliases."""
+
+        statement = (
+            select(Ingredient)
+            .options(selectinload(Ingredient.aliases))
+            .order_by(Ingredient.canonical_name)
+        )
+        return list(self.session.scalars(statement))
 
     def find_by_alias(self, normalized_alias: str, locale: str) -> Ingredient | None:
         """Find an ingredient by a normalized alias within a locale."""

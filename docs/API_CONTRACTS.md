@@ -124,7 +124,9 @@ Base URL：`/api/v1`
       "amount_text": "适量",
       "quantity_status": "unknown",
       "status": "recognized",
-      "candidates": [],
+      "candidates": [
+        { "ingredient_id": "uuid", "canonical_name": "盐" }
+      ],
       "confidence": 0.9
     }
   ],
@@ -133,6 +135,7 @@ Base URL：`/api/v1`
 }
 ```
 - `status`：`recognized`（可映射到标准食材且无明显歧义）、`needs_review`（需用户确认/选择）、`unrecognized`（无法映射）。
+- `candidates` 包含解析器找到的全部标准食材匹配；无法识别时为空。名称匹配多个食材时，`ingredient_id` 和 `canonical_name` 为空，`status=needs_review`。
 - `status` 不为 `recognized` 的项不得静默丢弃；`needs_review` 为 true 时，至少有一项需要用户处理。
 - `confidence` 是解析器建议值，仅用于提示；不能作为跳过用户确认的依据。
 - 响应只为候选；**不写入库存**。即使 `needs_review=false`，保存仍必须由用户显式发起 `POST /inventory/items`。

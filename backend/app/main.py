@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import api_error_handler
+from app.api.ingredients import router as ingredients_router
 from app.api.middleware import RateLimitMiddleware
 from app.api.sessions import router as sessions_router
 from app.core.config import get_settings
@@ -28,6 +29,7 @@ app.add_middleware(
 )
 app.add_exception_handler(ApiError, api_error_handler)
 app.include_router(sessions_router)
+app.include_router(ingredients_router)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])
