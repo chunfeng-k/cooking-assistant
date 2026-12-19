@@ -37,7 +37,9 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 已完成外部方案决策（T009/T050/T073）：联网菜谱检索使用 DeepSeek Search API；Bilibili 作为 V1 唯一视频平台，使用 DeepSeek Search 的 B 站视频结果并回退官方搜索页；抖音已移除，详见 [ADR-0004](docs/ADR/0004-search-and-video-providers.md)。
 
-Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线、食材解析 Schema 与确定性解析 Provider、`POST /api/v1/ingredients/parse`、`GET /api/v1/ingredients`、库存保存/查询/更新/删除接口，以及解析异常和跨用户隔离测试。CI 工作流已在 GitHub Actions 上运行通过。
+Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线、食材解析 Schema 与确定性解析 Provider、`POST /api/v1/ingredients/parse`、`GET /api/v1/ingredients`、库存保存/查询/更新/删除接口，以及解析异常和跨用户隔离测试。
+
+已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -100,7 +102,8 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── ingredients.py
 │   │   │   ├── inventory.py
 │   │   │   ├── middleware.py
-│   │   │   └── sessions.py
+│   │   │   ├── sessions.py
+│   │   │   └── videos.py
 │   │   ├── core/
 │   │   │   ├── config.py
 │   │   │   ├── database.py
@@ -120,25 +123,31 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── inventory.py
 │   │   │   ├── recipe.py
 │   │   │   └── user.py
+│   │   ├── providers/
+│   │   │   ├── deepseek_search.py
+│   │   │   └── video.py
 │   │   ├── schemas/
 │   │   │   ├── health.py
 │   │   │   ├── ingredient.py
 │   │   │   ├── ingredient_parse.py
 │   │   │   ├── inventory.py
 │   │   │   ├── seeds.py
-│   │   │   └── session.py
+│   │   │   ├── session.py
+│   │   │   └── video.py
 │   │   ├── services/
 │   │   │   ├── aliases.py
 │   │   │   ├── ingredient_parsing.py
 │   │   │   ├── ingredient_search.py
 │   │   │   ├── inventory.py
 │   │   │   ├── sessions.py
-│   │   │   └── units.py
+│   │   │   ├── units.py
+│   │   │   └── video_search.py
 │   │   ├── seed.py
 │   │   ├── main.py
 │   │   └── __init__.py
 │   ├── tests/
 │   │   ├── conftest.py
+│   │   ├── test_deepseek_search.py
 │   │   ├── test_external_http.py
 │   │   ├── test_health.py
 │   │   ├── test_ingredient_parse_cases.py
@@ -150,7 +159,8 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_repositories.py
 │   │   ├── test_seed.py
 │   │   ├── test_sessions.py
-│   │   └── test_units.py
+│   │   ├── test_units.py
+│   │   └── test_video_search.py
 │   ├── .dockerignore
 │   ├── Dockerfile
 │   └── pyproject.toml

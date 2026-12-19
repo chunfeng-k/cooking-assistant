@@ -127,14 +127,18 @@ Milestone 4 退出条件：清单可以创建、查询和勾选；不产生伪�
 
 ## Milestone 5 — 视频检索
 
-- [ ] T051 定义 VideoSearchProvider 接口和统一响应 Schema。  
-  验收：包含 provider、external_id、title、url、thumbnail_url、channel_title、published_at、result_kind；区分 `video` 与 `search_page`；Fake Provider 测试。
-- [ ] T052 实现首个 Provider Adapter（或平台搜索回退 Adapter）。  
-  验收：按 T073 决策实现；处理认证、分页、限流和字段映射；不未经许可抓取；视频 URL 来自 Provider 或平台官方搜索 URL 格式。
-- [ ] T053 实现视频搜索 API、超时和无结果处理。  
-  验收：`GET /videos/search` 支持 q/limit/recipe_id；响应符合契约；Provider 失败/无结果/限流有明确降级或错误；不伪造视频。
-- [ ] T054 编写链接真实性和回退测试。  
-  验收：测试所有 `result_kind=video` 的链接均来自 Provider 返回；回退链接标记为 `search_page` 且使用平台官方搜索格式；测试 https/host 校验、超时、限流和未授权访问。
+- [x] T051 定义 VideoSearchProvider 接口和统一响应 Schema。  
+  验收：包含 provider、external_id、title、url、thumbnail_url、channel_title、published_at、result_kind；区分 `video` 与 `search_page`；Fake Provider 测试。  
+  实现（2026-12-19）：新增 `VideoSearchProvider` 接口、视频/搜索页结果 Schema 和 `mode` 响应；使用 Fake Provider 覆盖具体视频结果与搜索页回退。
+- [x] T052 实现首个 Provider Adapter（或平台搜索回退 Adapter）。  
+  验收：按 T073 决策实现；处理认证、分页、限流和字段映射；不未经许可抓取；视频 URL 来自 Provider 或平台官方搜索 URL 格式。  
+  实现（2026-12-19）：Bilibili Provider 通过 DeepSeek Search 的 `site:bilibili.com` 结果过滤真实 `/video/BV...` 或 `/video/av...` 链接；无结果/失败回退 Bilibili 官方搜索页；不抓取 Bilibili 站内接口。
+- [x] T053 实现视频搜索 API、超时和无结果处理。  
+  验收：`GET /videos/search` 支持 q/limit/recipe_id；响应符合契约；Provider 失败/无结果/限流有明确降级或错误；不伪造视频。  
+  实现（2026-12-19）：`GET /api/v1/videos/search` 支持 q/limit/recipe_id、Bearer 鉴权和参数校验；Provider 无结果/失败时返回 `mode=platform_search`；无回退时返回 503 `VIDEO_PROVIDER_UNAVAILABLE`。
+- [x] T054 编写链接真实性和回退测试。  
+  验收：测试所有 `result_kind=video` 的链接均来自 Provider 返回；回退链接标记为 `search_page` 且使用平台官方搜索格式；测试 https/host 校验、超时、限流和未授权访问。  
+  实现（2026-12-19）：测试覆盖视频 URL 的 https/host/路径校验、Provider 过滤与去重、搜索页回退、DeepSeek Search 重试/超时、API 鉴权、限流和参数校验。
 
 Milestone 5 退出条件：至少一种视频链路可用或按 ADR 完成回退；链接真实性测试通过；视频结果与平台搜索链接在 UI/API 中可区分。
 

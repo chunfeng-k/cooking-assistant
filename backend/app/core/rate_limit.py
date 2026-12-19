@@ -38,6 +38,12 @@ class SlidingWindowRateLimiter:
         self._entries: OrderedDict[str, deque[float]] = OrderedDict()
         self._lock = threading.Lock()
 
+    def clear(self) -> None:
+        """Drop all in-memory windows (used by focused tests and maintenance)."""
+
+        with self._lock:
+            self._entries.clear()
+
     def check(self, key: str) -> RateLimitDecision:
         """Record one request for key and report whether it is allowed."""
 

@@ -529,6 +529,7 @@ Base URL：`/api/v1`
   "message": "视频接口暂不可用，已提供平台搜索入口。"
 }
 ```
+- 当前 V1 的 `bilibili` Provider 使用 DeepSeek Search 的 `site:bilibili.com` 结果过滤真实视频链接；无视频结果或 Provider 失败时返回 `mode=platform_search` 和官方搜索页。Provider 通过 DeepSeek Search 实现的认证、超时和限流由该 Search Provider 处理。
 - 视频类结果（`result_kind=video`）的 `url` 必须来自 Provider 返回值，不能由 LLM 生成；回退链接必须标记为 `result_kind=search_page`。示例中的 `provider.example` 和 `real-id-from-provider` 仅为字段格式示意，实际值必须来自 Provider。
 - 无结果时返回 200、空 `items` 和提示；Provider 失败且无回退时返回 503 `VIDEO_PROVIDER_UNAVAILABLE`。
 - 所有外部链接必须为 https，并经过 scheme/host 校验。

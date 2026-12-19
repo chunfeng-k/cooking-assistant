@@ -6,6 +6,7 @@ from app.api.ingredients import router as ingredients_router
 from app.api.inventory import router as inventory_router
 from app.api.middleware import RateLimitMiddleware
 from app.api.sessions import router as sessions_router
+from app.api.videos import router as videos_router
 from app.core.config import get_settings
 from app.core.exceptions import ApiError
 from app.core.rate_limit import SlidingWindowRateLimiter
@@ -14,12 +15,14 @@ from app.schemas.health import HealthResponse
 settings = get_settings()
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
+rate_limiter = SlidingWindowRateLimiter(
+    limit=settings.rate_limit_per_minute,
+    window_seconds=60,
+)
+app.state.rate_limiter = rate_limiter
 app.add_middleware(
     RateLimitMiddleware,
-    limiter=SlidingWindowRateLimiter(
-        limit=settings.rate_limit_per_minute,
-        window_seconds=60,
-    ),
+    limiter=rate_limiter,
 )
 app.add_middleware(
     CORSMiddleware,
@@ -32,6 +35,7 @@ app.add_exception_handler(ApiError, api_error_handler)
 app.include_router(sessions_router)
 app.include_router(ingredients_router)
 app.include_router(inventory_router)
+app.include_router(videos_router)
 
 
 @app.get("/health", response_model=HealthResponse, tags=["system"])

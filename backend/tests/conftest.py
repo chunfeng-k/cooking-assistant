@@ -33,6 +33,9 @@ def api_client(db_session: Session) -> Iterator[TestClient]:
     """Provide an HTTP client sharing the test transaction."""
 
     app.dependency_overrides[get_session] = lambda: db_session
+    rate_limiter = getattr(app.state, "rate_limiter", None)
+    if rate_limiter is not None:
+        rate_limiter.clear()
     try:
         with TestClient(app) as client:
             yield client
