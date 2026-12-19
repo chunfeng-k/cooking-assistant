@@ -11,10 +11,17 @@ from app.models.enums import (
 from app.models.recipe import Recipe
 from app.repositories import RecipeRepository
 from app.schemas.recipe_discovery import (
+    RecipeCandidate,
     RecipeDiscoveryQuery,
     RecipeDiscoveryResult,
+    RecipeSourceMetadata,
 )
-from app.services.recipe_discovery import CuratedRecipeProvider
+from app.services.recipe_discovery import (
+    CuratedRecipeProvider,
+    OrderedRecipeSourceStrategy,
+    RecipeDiscoveryService,
+    RecipeSourceUnavailableError,
+)
 
 
 class FakeRecipeRepository:
@@ -88,6 +95,129 @@ def test_recipe_discovery_query_and_result_schemas() -> None:
     assert result.candidates == []
     assert result.degraded is False
     assert result.message is None
+
+
+class FakeProvider:
+    def __init__(
+        self,
+        source_type: SourceType,
+        *,
+        candidates: list[RecipeCandidate] | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.source_type = source_type
+        self.candidates = candidates or []
+        self.error = error
+        self.calls: list[tuple[str, int]] = []
+
+    def discover(self, query: str, limit: int) -> list[RecipeCandidate]:
+        self.calls.append((query, limit))
+        if self.error is not None:
+            raise self.error
+        return self.candidates[:limit]
+
+
+def _candidate(name: str, source_type: SourceType) -> RecipeCandidate:
+    return RecipeCandidate(
+        id=uuid4(),
+        name=name,
+        source_type=source_type,
+        verification_status=VerificationStatus.DRAFT,
+        source=RecipeSourceMetadata(reference="测试"),
+        warning="待确认",
+    )
+
+
+def test_source_strategy_falls_back_in_order_and_reports_errors() -> None:
+    curated = FakeProvider(SourceType.CURATED)
+    llm = FakeProvider(SourceType.LLM_GENERATED)
+    web = FakeProvider(
+        SourceType.WEB_RETRIEVED,
+        candidates=[_candidate("网页菜谱", SourceType.WEB_RETRIEVED)],
+    )
+    strategy = OrderedRecipeSourceStrategy([curated, llm, web])
+    request = RecipeDiscoveryQuery(query="测试菜", limit=5)
+
+    result = strategy.discover(request)
+
+    assert curated.calls == [("测试菜", 5)]
+    assert llm.calls == [("测试菜", 5)]
+    assert web.calls == [("测试菜", 5)]
+    assert [candidate.name for candidate in result.candidates] == ["网页菜谱"]
+    assert result.degraded is False
+    assert result.message is None
+
+
+def test_source_strategy_reports_degradation_after_external_failure() -> None:
+    curated = FakeProvider(SourceType.CURATED)
+    llm = FakeProvider(
+        SourceType.LLM_GENERATED,
+        error=RecipeSourceUnavailableError("AI 生成菜谱暂不可用"),
+    )
+    web = FakeProvider(
+        SourceType.WEB_RETRIEVED,
+        candidates=[_candidate("网页菜谱", SourceType.WEB_RETRIEVED)],
+    )
+    result = OrderedRecipeSourceStrategy([curated, llm, web]).discover(
+        RecipeDiscoveryQuery(query="测试菜", limit=5)
+    )
+
+    assert [candidate.name for candidate in result.candidates] == ["网页菜谱"]
+    assert result.degraded is True
+    assert result.message == "AI 生成菜谱暂不可用"
+
+
+def test_source_strategy_does_not_fabricate_when_all_sources_fail() -> None:
+    providers = [
+        FakeProvider(SourceType.CURATED),
+        FakeProvider(
+            SourceType.LLM_GENERATED,
+            error=RecipeSourceUnavailableError("AI 生成菜谱暂不可用"),
+        ),
+        FakeProvider(
+            SourceType.WEB_RETRIEVED,
+            error=RecipeSourceUnavailableError("联网菜谱检索暂不可用"),
+        ),
+    ]
+
+    result = OrderedRecipeSourceStrategy(providers).discover(
+        RecipeDiscoveryQuery(query="测试菜", limit=5)
+    )
+
+    assert result.candidates == []
+    assert result.degraded is True
+    assert "AI 生成菜谱暂不可用" in (result.message or "")
+    assert "联网菜谱检索暂不可用" in (result.message or "")
+
+
+def test_source_strategy_returns_no_result_message_and_applies_limit() -> None:
+    empty = OrderedRecipeSourceStrategy([FakeProvider(SourceType.CURATED)]).discover(
+        RecipeDiscoveryQuery(query="测试菜", limit=5)
+    )
+    assert empty.candidates == []
+    assert empty.degraded is False
+    assert empty.message == "未找到匹配的菜谱"
+
+    candidates = [_candidate(f"候选{index}", SourceType.LLM_GENERATED) for index in range(3)]
+    limited = OrderedRecipeSourceStrategy(
+        [FakeProvider(SourceType.LLM_GENERATED, candidates=candidates)]
+    ).discover(RecipeDiscoveryQuery(query="测试菜", limit=2))
+    assert len(limited.candidates) == 2
+
+
+def test_discovery_service_uses_ordered_strategy() -> None:
+    web = FakeProvider(
+        SourceType.WEB_RETRIEVED,
+        candidates=[_candidate("网页菜谱", SourceType.WEB_RETRIEVED)],
+    )
+    service = RecipeDiscoveryService(
+        OrderedRecipeSourceStrategy([FakeProvider(SourceType.CURATED), web])
+    )
+
+    result = service.discover(RecipeDiscoveryQuery(query="测试菜", limit=5))
+
+    assert result.candidates[0].name == "网页菜谱"
+    assert web.calls == [("测试菜", 5)]
 
 
 def test_curated_repository_search_filters_and_orders(db_session: Session) -> None:

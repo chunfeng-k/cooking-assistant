@@ -47,6 +47,8 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /api/v1/shopping-lists`、`GET /api/v1/shopping-lists/{id}` 和 `PATCH /api/v1/shopping-lists/{id}/items/{item_id}` 可创建、查询清单并勾选购买状态；清单保存来源、份数、食材和可选建议快照，按份数缩放、按基本单位比较，未知数量/单位不兼容/未审核菜谱给出 `needs_confirmation` 及原因，创建支持 `client_request_id` 幂等，勾选不修改库存。CI 工作流已在 GitHub Actions 上运行通过。
 
+菜谱发现链路已完成：`POST /api/v1/recipes/discover` 优先返回 curated 菜谱，无结果时按 `llm_generated → web_retrieved` 回退；网页候选通过 DeepSeek Search 获取真实来源 URL/标题并用 LLM 提取正文，未知配料以 `pending_ingredients` 标记且不自动创建食材、不保存为 Recipe；外部候选只保存为 `draft`。同时新增 `GET /api/v1/recipes/{recipe_id}` 详情接口，已发现候选可继续用于匹配和采购清单。
+
 前端现在可以直接使用已有后端能力：
 
 - 自动创建并复用匿名会话，令牌保存在浏览器本地；会话失效时明确提示并支持重新建立，重置会话需要确认并会删除当前库存。
@@ -145,6 +147,8 @@ docker compose exec backend python -m app.seed
 │   │   ├── providers/
 │   │   │   ├── deepseek_llm.py
 │   │   │   ├── deepseek_search.py
+│   │   │   ├── recipe_llm.py
+│   │   │   ├── recipe_web.py
 │   │   │   └── video.py
 │   │   ├── schemas/
 │   │   │   ├── health.py
@@ -152,8 +156,10 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── llm.py
 │   │   │   ├── ingredient_parse.py
 │   │   │   ├── inventory.py
+│   │   │   ├── recipe.py
 │   │   │   ├── recipe_discovery.py
 │   │   │   ├── recipe_match.py
+│   │   │   ├── recipe_proposal.py
 │   │   │   ├── seeds.py
 │   │   │   ├── session.py
 │   │   │   ├── shopping_list.py
@@ -163,6 +169,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── ingredient_parsing.py
 │   │   │   ├── ingredient_search.py
 │   │   │   ├── inventory.py
+│   │   │   ├── recipe_candidate_validation.py
 │   │   │   ├── recipe_discovery.py
 │   │   │   ├── recipe_matching.py
 │   │   │   ├── shopping_list.py
@@ -185,9 +192,13 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_inventory.py
 │   │   ├── test_models.py
 │   │   ├── test_rate_limit.py
+│   │   ├── test_recipe_candidate_validation.py
+│   │   ├── test_recipe_detail_api.py
 │   │   ├── test_recipe_discovery.py
+│   │   ├── test_recipe_discovery_api.py
 │   │   ├── test_recipe_matching.py
 │   │   ├── test_recipe_matching_api.py
+│   │   ├── test_recipe_source_providers.py
 │   │   ├── test_repositories.py
 │   │   ├── test_seed.py
 │   │   ├── test_shopping_list_api.py

@@ -13,6 +13,10 @@ from app.schemas.recipe_discovery import (
 )
 
 
+class RecipeSourceUnavailableError(Exception):
+    """Raised by one discovery source when it cannot produce candidates."""
+
+
 class RecipeDiscoveryRepository(Protocol):
     """Repository operations needed by the internal curated recipe source."""
 
@@ -34,6 +38,48 @@ class RecipeSourceStrategy(Protocol):
 
     def discover(self, request: RecipeDiscoveryQuery) -> RecipeDiscoveryResult:
         """Return candidates and source degradation information."""
+
+
+class OrderedRecipeSourceStrategy:
+    """Try configured sources in order and degrade explicitly on failures."""
+
+    def __init__(self, providers: Sequence[RecipeCandidateProvider]) -> None:
+        self._providers = tuple(providers)
+
+    def discover(self, request: RecipeDiscoveryQuery) -> RecipeDiscoveryResult:
+        """Return the first non-empty source or an explicit no-result/degraded result."""
+
+        errors: list[str] = []
+        for provider in self._providers:
+            try:
+                candidates = provider.discover(request.query, request.limit)
+            except RecipeSourceUnavailableError as exc:
+                errors.append(str(exc))
+                continue
+            if candidates:
+                return RecipeDiscoveryResult(
+                    candidates=candidates[: request.limit],
+                    degraded=bool(errors),
+                    message="；".join(errors) if errors else None,
+                )
+        if errors:
+            return RecipeDiscoveryResult(
+                degraded=True,
+                message="；".join(errors),
+            )
+        return RecipeDiscoveryResult(degraded=False, message="未找到匹配的菜谱")
+
+
+class RecipeDiscoveryService:
+    """Application service for discovering recipes through an ordered source strategy."""
+
+    def __init__(self, strategy: RecipeSourceStrategy) -> None:
+        self._strategy = strategy
+
+    def discover(self, request: RecipeDiscoveryQuery) -> RecipeDiscoveryResult:
+        """Run the configured strategy for a discovery request."""
+
+        return self._strategy.discover(request)
 
 
 class CuratedRecipeProvider:

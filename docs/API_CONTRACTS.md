@@ -336,9 +336,13 @@ Base URL：`/api/v1`
   "message": null
 }
 ```
+- 候选 `id` 表示已保存菜谱的主键；若外部候选存在未匹配到标准食材的配料，则 `id=null` 且不保存为 `Recipe`。
+- 候选包含 `pending_ingredients` 数组：列出未匹配到标准食材的配料名称；没有则为空数组。未匹配配料不会自动创建 Ingredient。
 - 外部候选必须是 `draft`（或人工审核后的 `reviewed`），不得标记为 `verified`；UI 必须展示 `source_type`、`verification_status` 和 `warning`。
 - 外部候选若无可用用量信息或未审核，后续匹配/清单不得给出精确数量。
-- 经 Schema 校验的外部候选可以保存为 `draft` Recipe（供详情/后续引用），但不会进入推荐池；该保存不需要用户确认，因为它不修改用户数据。
+- 经 Schema 校验的外部候选可以保存为 `draft` Recipe（供详情/后续引用），但不会进入推荐池；该保存不需要用户确认，因为它不修改用户数据。只有全部配料映射成功的候选才会保存。
+- 来源顺序为 `curated` → `llm_generated` → `web_retrieved`；外部来源失败时继续尝试后续来源，返回 `degraded=true` 和明确说明，不编造候选。
+- 网页候选的 `source.url`、`source.title` 来自 Search Provider 的真实返回；LLM 不生成或改写来源 URL。`retrieved_at` 和 `extraction_status` 随候选保存。
 - 外部 Provider 不可用时返回已有结果和/或说明；`degraded=true`。`candidates=[]` 时 `message` 给出无结果提示。
 
 ### GET /recipes/{recipe_id}

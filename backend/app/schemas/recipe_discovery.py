@@ -25,6 +25,7 @@ class RecipeCandidate(BaseModel):
     verification_status: VerificationStatus
     source: RecipeSourceMetadata
     warning: str | None = None
+    pending_ingredients: list[str] = Field(default_factory=list)
 
 
 class RecipeDiscoveryQuery(BaseModel):

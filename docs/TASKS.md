@@ -89,14 +89,18 @@ Milestone 2 退出条件：无 LLM 条件下完成文本解析到用户确认保
 - [x] T075 定义 RecipeDiscoveryService 的输入/输出 Schema 与来源策略接口。  
   验收：Schema 和 SourceStrategy/Provider 接口明确；可脱离 Agent 和服务端会话，通过 Fake Repository/Provider 单元测试；来源、审核和元数据字段完整。  
   实现（2026-12-19）：新增 `RecipeDiscoveryQuery`、`RecipeCandidate`、`RecipeDiscoveryResult` 和来源元数据 Schema；定义 Repository、CandidateProvider、SourceStrategy 接口，并实现使用 Fake Repository 可测试的 `CuratedRecipeProvider`。
-- [ ] T070 实现菜谱来源策略。  
-  验收：实现 curated / llm_generated / web_retrieved 来源策略和回退顺序；来源类型和元数据正确；外部候选保持 draft，不得自动 verified；测试 fallback 顺序。
-- [ ] T071 实现联网菜谱检索适配层。  
-  验收：仅使用 T009 确定的合规 Search Provider；保存真实来源 URL、标题、检索时间和提取状态；不把 LLM 生成的 URL 当来源；遵守条款和抓取限制；失败/超时按决策降级。
-- [ ] T072 实现菜谱候选字段校验和人工确认状态机。  
-  验收：候选统一 Schema 校验；配料映射到已有 Ingredient，未知配料标为待确认且不自动建食材；状态只允许 draft/reviewed/verified；任何用户 API 或 Agent 路径都不能把外部候选转为 verified；审核记录审核人/时间；V1 不提供后台审核 UI。
-- [ ] T076 实现 RecipeDiscoveryService 的 V1 顺序和降级。  
-  验收：优先 curated，按需回退到 llm_generated / web_retrieved；外部失败不编造结果；外部候选不进入推荐池；来源标记、审核状态和元数据正确；Fake Provider 测试覆盖。
+- [x] T070 实现菜谱来源策略。  
+  验收：实现 curated / llm_generated / web_retrieved 来源策略和回退顺序；来源类型和元数据正确；外部候选保持 draft，不得自动 verified；测试 fallback 顺序。  
+  实现（2026-12-19）：新增 LLM 与网页菜谱 Provider、`OrderedRecipeSourceStrategy` 和 `RecipeDiscoveryService`；按 curated → LLM → 网页顺序回退，来源失败时继续回退并标记 `degraded`；外部新候选只保存为 `draft`，测试覆盖顺序、失败回退、无结果和数量限制。
+- [x] T071 实现联网菜谱检索适配层。  
+  验收：仅使用 T009 确定的合规 Search Provider；保存真实来源 URL、标题、检索时间和提取状态；不把 LLM 生成的 URL 当来源；遵守条款和抓取限制；失败/超时按决策降级。  
+  实现（2026-12-19）：网页 Provider 仅使用 DeepSeek Search 适配器获取带正文的检索结果；来源 URL/标题取自 Search 返回值，检索时间由服务端记录，LLM 只做正文提取且不生成 URL；正文按不可信内容包装并截断，搜索/提取失败抛出降级错误。
+- [x] T072 实现菜谱候选字段校验和人工确认状态机。  
+  验收：候选统一 Schema 校验；配料映射到已有 Ingredient，未知配料标为待确认且不自动建食材；状态只允许 draft/reviewed/verified；任何用户 API 或 Agent 路径都不能把外部候选转为 verified；审核记录审核人/时间；V1 不提供后台审核 UI。  
+  实现（2026-12-19）：新增 `RecipeProposal` Schema 和 `RecipeCandidateValidator`；配料按标准名/别名映射，未知或歧义配料进入 `pending_ingredients` 且候选不落库、不创建食材；新外部候选固定为 `draft`，审核字段为空；V1 无审核 API/UI，现有 curated 审核记录保留在种子数据中。
+- [x] T076 实现 RecipeDiscoveryService 的 V1 顺序和降级。  
+  验收：优先 curated，按需回退到 llm_generated / web_retrieved；外部失败不编造结果；外部候选不进入推荐池；来源标记、审核状态和元数据正确；Fake Provider 测试覆盖。  
+  实现（2026-12-19）：服务按来源顺序编排 Provider；来源错误转成明确降级信息，无结果时返回空候选和提示；外部候选只写 `draft`，不会进入 curated+verified 推荐池；Fake Provider 测试覆盖顺序、降级、无结果和 limit。
 - [ ] T077 准备已审核的食材替代规则并接入匹配。  
   验收：IngredientSubstitution 有经审核种子；匹配结果返回可替代项；替代只做提示，不自动换算数量、不自动扣减；未审核替代不参与判定；测试覆盖。  
   部分实现（2026-12-19）：匹配服务已支持读取已审核替代关系并返回可替代项；未审核替代不参与判定，替代数量不换算、不扣减。经审核的替代规则种子尚未补充，避免未经确认编造烹饪替代关系。
@@ -114,8 +118,9 @@ Milestone 2 退出条件：无 LLM 条件下完成文本解析到用户确认保
   实现（2026-12-19）：新增纯匹配引擎单元测试和 API 集成测试，覆盖充足/不足/缺失、kg/g 与 l/ml 换算、未知库存、单位不兼容、可选/调味料缺失、定性/未知用量、未审核菜谱、已审核/未审核替代、无库存、空推荐池、推荐池过滤、参数校验和跨用户库存隔离。
 - [ ] T035 接入 LLM 生成推荐解释（不参与最终数量计算）。  
   验收：解释与确定性匹配结果一致；LLM 失败/超时/输出非法时使用确定性模板；不得生成或修正数量、替代关系或匹配状态。
-- [ ] T078 实现菜谱发现 API。  
-  验收：`POST /recipes/discover` 按菜名先查 curated，再按策略回退；返回来源、审核状态和警告；外部失败给出降级说明；外部候选不得标 verified；可与详情、匹配和采购清单串联。
+- [x] T078 实现菜谱发现 API。  
+  验收：`POST /recipes/discover` 按菜名先查 curated，再按策略回退；返回来源、审核状态和警告；外部失败给出降级说明；外部候选不得标 verified；可与详情、匹配和采购清单串联。  
+  实现（2026-12-19）：新增 `POST /api/v1/recipes/discover`，返回候选、来源元数据、审核状态、警告、待确认配料和降级信息；外部候选保存时提交事务；新增 `GET /api/v1/recipes/{recipe_id}` 详情接口，已保存的外部 `draft` 可继续用于匹配和采购清单，测试覆盖 curated 优先、外部降级、未授权和参数校验。
 
 Milestone 3 退出条件：无 LLM/无外部 Provider 时推荐闭环仍可运行；外部候选有明确来源与审核状态；匹配规则测试通过。
 

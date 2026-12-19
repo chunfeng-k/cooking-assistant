@@ -22,6 +22,15 @@ class RecipeRepository(SqlAlchemyRepository[Recipe]):
         )
         return self.session.scalar(statement)
 
+    def get_by_source_url(self, source_url: str) -> Recipe | None:
+        """Find a web-retrieved recipe by its real source URL."""
+
+        statement = select(Recipe).where(
+            Recipe.source_type == SourceType.WEB_RETRIEVED,
+            Recipe.source_url == source_url,
+        )
+        return self.session.scalar(statement)
+
     def get_with_ingredients(self, recipe_id: UUID) -> Recipe | None:
         """Load a recipe together with its ingredient requirements and ingredients."""
 
