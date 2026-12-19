@@ -1,9 +1,9 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
-from app.models.enums import SourceType
+from app.models.enums import SourceType, VerificationStatus
 from app.models.recipe import Recipe, RecipeIngredient
 from app.repositories.base import SqlAlchemyRepository
 
@@ -29,6 +29,24 @@ class RecipeRepository(SqlAlchemyRepository[Recipe]):
             select(Recipe).options(selectinload(Recipe.ingredients)).where(Recipe.id == recipe_id)
         )
         return self.session.scalar(statement)
+
+    def search_curated(self, query: str, limit: int) -> list[Recipe]:
+        """Search verified curated recipes by name or description."""
+
+        statement = (
+            select(Recipe)
+            .where(
+                Recipe.source_type == SourceType.CURATED,
+                Recipe.verification_status == VerificationStatus.VERIFIED,
+                or_(
+                    Recipe.name.icontains(query, autoescape=True),
+                    Recipe.description.icontains(query, autoescape=True),
+                ),
+            )
+            .order_by(Recipe.name, Recipe.id)
+            .limit(limit)
+        )
+        return list(self.session.scalars(statement))
 
 
 class RecipeIngredientRepository(SqlAlchemyRepository[RecipeIngredient]):

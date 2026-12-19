@@ -41,7 +41,7 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。
 
-同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。CI 工作流已在 GitHub Actions 上运行通过。
+同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -135,6 +135,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── llm.py
 │   │   │   ├── ingredient_parse.py
 │   │   │   ├── inventory.py
+│   │   │   ├── recipe_discovery.py
 │   │   │   ├── seeds.py
 │   │   │   ├── session.py
 │   │   │   └── video.py
@@ -143,6 +144,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── ingredient_parsing.py
 │   │   │   ├── ingredient_search.py
 │   │   │   ├── inventory.py
+│   │   │   ├── recipe_discovery.py
 │   │   │   ├── sessions.py
 │   │   │   ├── units.py
 │   │   │   └── video_search.py
@@ -161,6 +163,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_inventory.py
 │   │   ├── test_models.py
 │   │   ├── test_rate_limit.py
+│   │   ├── test_recipe_discovery.py
 │   │   ├── test_repositories.py
 │   │   ├── test_seed.py
 │   │   ├── test_sessions.py
