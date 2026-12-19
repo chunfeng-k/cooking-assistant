@@ -83,8 +83,9 @@ Milestone 2 退出条件：无 LLM 条件下完成文本解析到用户确认保
 
 ## Milestone 3 — 菜谱发现、匹配与推荐
 
-- [ ] T069 接入 DeepSeek Provider Adapter。  
-  验收：模型名/密钥/超时来自配置；结构化输出经 Pydantic 校验；Mock Provider 测试成功、超时、错误和无密钥场景；不硬编码凭据；不记录密钥。
+- [x] T069 接入 DeepSeek Provider Adapter。  
+  验收：模型名/密钥/超时来自配置；结构化输出经 Pydantic 校验；Mock Provider 测试成功、超时、错误和无密钥场景；不硬编码凭据；不记录密钥。  
+  实现（2026-12-19）：新增 `DeepSeekLLMClient`，使用 OpenAI 兼容的 `/chat/completions` 和 JSON Output，输出通过传入的 Pydantic Schema 校验；支持超时、有限重试和明确 Provider 错误；测试覆盖成功、超时、非法输出、鉴权失败、无密钥和无模型。
 - [ ] T075 定义 RecipeDiscoveryService 的输入/输出 Schema 与来源策略接口。  
   验收：Schema 和 SourceStrategy/Provider 接口明确；可脱离 Agent 和服务端会话，通过 Fake Repository/Provider 单元测试；来源、审核和元数据字段完整。
 - [ ] T070 实现菜谱来源策略。  

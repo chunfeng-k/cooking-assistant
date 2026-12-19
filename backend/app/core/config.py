@@ -21,8 +21,11 @@ class Settings(BaseSettings):
     api_port: int = 8000
     frontend_origin: str = "http://localhost:5173"
     database_url: str | None = None
+    llm_provider: str | None = None
+    llm_model: str | None = None
     llm_api_key: str | None = None
     llm_base_url: str | None = None
+    llm_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     search_provider: str | None = None
     search_base_url: str | None = None
     search_api_key: str | None = None
@@ -35,6 +38,34 @@ class Settings(BaseSettings):
     external_retry_backoff_seconds: float = Field(default=0.2, ge=0, le=5)
     web_fetch_max_bytes: int = Field(default=1_000_000, ge=1)
     web_fetch_max_redirects: int = Field(default=3, ge=0, le=10)
+
+    @property
+    def effective_llm_provider(self) -> str:
+        """Return the configured LLM provider or the V1 DeepSeek default."""
+
+        value = self.llm_provider
+        return value.strip() if value and value.strip() else "deepseek"
+
+    @property
+    def effective_llm_model(self) -> str | None:
+        """Return the configured LLM model name when present."""
+
+        value = self.llm_model
+        return value.strip() if value and value.strip() else None
+
+    @property
+    def effective_llm_base_url(self) -> str:
+        """Return the OpenAI-compatible DeepSeek API base URL."""
+
+        value = self.llm_base_url
+        return value.strip().rstrip("/") if value and value.strip() else "https://api.deepseek.com"
+
+    @property
+    def effective_llm_api_key(self) -> str | None:
+        """Return the configured DeepSeek API key when present."""
+
+        value = self.llm_api_key
+        return value.strip() if value and value.strip() else None
 
     @property
     def effective_search_provider(self) -> str:

@@ -39,7 +39,9 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线、食材解析 Schema 与确定性解析 Provider、`POST /api/v1/ingredients/parse`、`GET /api/v1/ingredients`、库存保存/查询/更新/删除接口，以及解析异常和跨用户隔离测试。
 
-已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。CI 工作流已在 GitHub Actions 上运行通过。
+已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。
+
+同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。CI 工作流已在 GitHub Actions 上运行通过。
 
 ## 快速启动
 
@@ -124,11 +126,13 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── recipe.py
 │   │   │   └── user.py
 │   │   ├── providers/
+│   │   │   ├── deepseek_llm.py
 │   │   │   ├── deepseek_search.py
 │   │   │   └── video.py
 │   │   ├── schemas/
 │   │   │   ├── health.py
 │   │   │   ├── ingredient.py
+│   │   │   ├── llm.py
 │   │   │   ├── ingredient_parse.py
 │   │   │   ├── inventory.py
 │   │   │   ├── seeds.py
@@ -147,6 +151,7 @@ docker compose exec backend python -m app.seed
 │   │   └── __init__.py
 │   ├── tests/
 │   │   ├── conftest.py
+│   │   ├── test_deepseek_llm.py
 │   │   ├── test_deepseek_search.py
 │   │   ├── test_external_http.py
 │   │   ├── test_health.py
