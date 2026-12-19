@@ -53,8 +53,11 @@ Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /
 
 - 自动创建并复用匿名会话，令牌保存在浏览器本地；会话失效时明确提示并支持重新建立，重置会话需要确认并会删除当前库存。
 - 库存：输入自然语言食材，解析后确认食材映射、数量、单位和数量状态；保存前显示覆盖已有库存的影响，未识别项不能保存；支持库存编辑和删除。
+- 推荐：展示匹配状态、解释、已拥有/缺失/需确认/可替代分组，并可查看菜谱详情。
+- 发现：展示来源类型、审核状态、真实来源 URL/标题、警告和未匹配配料；外部候选不显示为已验证。
+- 详情与采购清单：详情弹窗同时加载当前库存匹配；从推荐或发现选择菜谱后可确认份数创建采购清单、查看快照、勾选购买状态和可选建议，勾选不会修改库存。
 - 视频搜索：展示 Provider 返回的 Bilibili 视频标题、平台、链接和可用元数据，明确区分具体视频与官方搜索页回退。
-- 已实现 T063 和 T066；T080 的匿名会话初始化部分已完成，助手面板尚未接入。
+- 已实现 T063、T064、T065 和 T066；T080 的匿名会话初始化部分已完成，助手面板尚未接入。
 
 ## 快速启动
 
@@ -218,12 +221,22 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── client.test.ts
 │   │   │   └── client.ts
 │   │   ├── components/
+│   │   │   ├── DiscoveryPanel.test.tsx
+│   │   │   ├── DiscoveryPanel.tsx
 │   │   │   ├── InventoryPanel.test.tsx
 │   │   │   ├── InventoryPanel.tsx
+│   │   │   ├── RecipeDetailDialog.test.tsx
+│   │   │   ├── RecipeDetailDialog.tsx
+│   │   │   ├── RecipeMatchDetails.tsx
+│   │   │   ├── RecommendationPanel.test.tsx
+│   │   │   ├── RecommendationPanel.tsx
+│   │   │   ├── ShoppingListPanel.test.tsx
+│   │   │   ├── ShoppingListPanel.tsx
 │   │   │   ├── VideoSearchPanel.test.tsx
 │   │   │   └── VideoSearchPanel.tsx
 │   │   ├── test/
 │   │   │   ├── fakeApi.ts
+│   │   │   ├── recipeFixtures.ts
 │   │   │   └── setup.ts
 │   │   ├── App.css
 │   │   ├── App.test.tsx
@@ -231,6 +244,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── config.ts
 │   │   ├── index.css
 │   │   ├── main.tsx
+│   │   ├── recipeLabels.ts
 │   │   └── vite-env.d.ts
 │   ├── .dockerignore
 │   ├── .prettierignore

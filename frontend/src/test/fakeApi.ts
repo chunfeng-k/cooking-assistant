@@ -48,6 +48,24 @@ export function createTestApi(overrides: Partial<CookingApi> = {}): CookingApi {
     }),
     deleteInventoryItem: vi.fn(async () => undefined),
     searchVideos: vi.fn(async () => emptyVideoResponse),
+    recommendRecipes: vi.fn(async () => ({ items: [], degraded: false })),
+    matchRecipe: vi.fn(async () => {
+      throw new Error('matchRecipe is not configured in this test')
+    }),
+    discoverRecipes: vi.fn(async () => ({ candidates: [], degraded: false, message: null })),
+    getRecipe: vi.fn(async () => {
+      throw new Error('getRecipe is not configured in this test')
+    }),
+    createShoppingList: vi.fn(async () => {
+      throw new Error('createShoppingList is not configured in this test')
+    }),
+    listShoppingLists: vi.fn(async () => ({ items: [] })),
+    getShoppingList: vi.fn(async () => {
+      throw new Error('getShoppingList is not configured in this test')
+    }),
+    updateShoppingListItem: vi.fn(async () => {
+      throw new Error('updateShoppingListItem is not configured in this test')
+    }),
     ...overrides,
   }
 }

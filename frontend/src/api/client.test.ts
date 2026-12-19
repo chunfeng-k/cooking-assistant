@@ -140,6 +140,148 @@ describe('HttpCookingApi', () => {
     expect(fetchMock.mock.calls[1][1]?.method).toBe('DELETE')
   })
 
+  it('calls recommendation, discovery, and recipe detail endpoints', async () => {
+    const fetchMock = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(jsonResponse({ items: [], degraded: false }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: 'recipe-1',
+          name: '测试菜谱',
+          source_type: 'curated',
+          verification_status: 'verified',
+          match_status: 'ready',
+          matched_ingredients: [],
+          missing_required_ingredients: [],
+          missing_seasonings: [],
+          missing_optional_ingredients: [],
+          needs_confirmation_ingredients: [],
+          substitutable_ingredients: [],
+          explanation: '可以制作。',
+          degraded: false,
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ candidates: [], degraded: false, message: null }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: 'recipe-1',
+          name: '测试菜谱',
+          description: null,
+          cuisine: null,
+          difficulty: null,
+          cooking_time_minutes: 10,
+          servings: 2,
+          source_type: 'curated',
+          verification_status: 'verified',
+          source: {
+            reference: null,
+            url: null,
+            title: null,
+            retrieved_at: null,
+            extraction_status: 'not_applicable',
+          },
+          reviewed_by: null,
+          reviewed_at: null,
+          ingredients: [],
+        }),
+      )
+    const api = new HttpCookingApi('http://api.test', fetchMock)
+
+    await api.recommendRecipes('session-token', {
+      limit: 5,
+      preferences: { max_cooking_time_minutes: 30 },
+    })
+    await api.matchRecipe('session-token', 'recipe-1')
+    await api.discoverRecipes('session-token', { query: '糖醋排骨', limit: 3 })
+    await api.getRecipe('session-token', 'recipe-1')
+
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/v1/recipes/recommend')
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      limit: 5,
+      preferences: { max_cooking_time_minutes: 30 },
+    })
+    expect(fetchMock.mock.calls[1][0]).toBe('http://api.test/api/v1/recipes/recipe-1/match')
+    expect(fetchMock.mock.calls[2][0]).toBe('http://api.test/api/v1/recipes/discover')
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({
+      query: '糖醋排骨',
+      limit: 3,
+    })
+    expect(fetchMock.mock.calls[3][0]).toBe('http://api.test/api/v1/recipes/recipe-1')
+  })
+
+  it('calls shopping-list create, list, detail, and purchase-update endpoints', async () => {
+    const fetchMock = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            id: 'list-1',
+            recipe_id: 'recipe-1',
+            recipe_name: '测试菜谱',
+            status: 'active',
+            source_servings: 2,
+            source_type: 'curated',
+            verification_status: 'verified',
+            items: [],
+            optional_suggestions: [],
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse({ items: [] }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: 'list-1',
+          recipe_id: 'recipe-1',
+          recipe_name: '测试菜谱',
+          status: 'active',
+          source_servings: 2,
+          source_type: 'curated',
+          verification_status: 'verified',
+          items: [],
+          optional_suggestions: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: 'item-1',
+          ingredient_id: 'ingredient-1',
+          canonical_name: '鸡蛋',
+          role: 'required',
+          required_quantity: '2',
+          unit: 'piece',
+          amount_text: null,
+          item_status: 'to_buy',
+          reason: null,
+          purchased: true,
+        }),
+      )
+    const api = new HttpCookingApi('http://api.test', fetchMock)
+
+    await api.createShoppingList('session-token', {
+      recipe_id: 'recipe-1',
+      servings: 2,
+    })
+    await api.listShoppingLists('session-token', 'active')
+    await api.getShoppingList('session-token', 'list-1')
+    await api.updateShoppingListItem('session-token', 'list-1', 'item-1', true)
+
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/v1/shopping-lists')
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      recipe_id: 'recipe-1',
+      servings: 2,
+    })
+    expect(fetchMock.mock.calls[1][0]).toBe('http://api.test/api/v1/shopping-lists?status=active')
+    expect(fetchMock.mock.calls[2][0]).toBe('http://api.test/api/v1/shopping-lists/list-1')
+    expect(fetchMock.mock.calls[3][0]).toBe(
+      'http://api.test/api/v1/shopping-lists/list-1/items/item-1',
+    )
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('PATCH')
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ purchased: true })
+  })
+
   it('converts network failures into a clear ApiRequestError', async () => {
     const fetchMock = vi.fn<FetchLike>(async () => {
       throw new TypeError('Failed to fetch')

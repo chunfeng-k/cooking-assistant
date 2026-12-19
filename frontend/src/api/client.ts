@@ -3,6 +3,21 @@ export type QuantityStatus = 'known' | 'unknown'
 export type IngredientParseStatus = 'recognized' | 'needs_review' | 'unrecognized'
 export type VideoResultKind = 'video' | 'search_page'
 export type VideoSearchMode = 'provider_results' | 'platform_search'
+export type IngredientRole = 'required' | 'optional' | 'seasoning'
+export type SourceType = 'curated' | 'llm_generated' | 'web_retrieved'
+export type VerificationStatus = 'draft' | 'reviewed' | 'verified'
+export type ExtractionStatus = 'not_applicable' | 'extracted' | 'partial' | 'failed'
+export type RecipeMatchStatus = 'ready' | 'adaptable' | 'needs_confirmation' | 'missing_required'
+export type RecipeMatchItemStatus = 'enough' | 'insufficient' | 'missing' | 'needs_confirmation'
+export type ShoppingListStatus = 'active' | 'completed'
+export type ShoppingListItemStatus = 'to_buy' | 'needs_confirmation'
+export type ShoppingListReason =
+  | 'inventory_quantity_unknown'
+  | 'unit_incompatible'
+  | 'recipe_quantity_unknown'
+  | 'recipe_unverified'
+  | 'servings_unknown'
+export type OptionalSuggestionStatus = 'optional_missing' | 'optional_needs_confirmation'
 
 export interface SessionResponse {
   token: string
@@ -83,6 +98,167 @@ export interface VideoSearchResponse {
   message: string | null
 }
 
+export interface RecipeMatchItem {
+  ingredient_id: string
+  canonical_name: string
+  role: IngredientRole
+  status: RecipeMatchItemStatus
+  required_quantity: string | null
+  unit: Unit | null
+  amount_text: string | null
+  inventory_quantity: string | null
+  inventory_unit: Unit | null
+}
+
+export interface SubstituteOption {
+  ingredient_id: string
+  canonical_name: string
+  inventory_quantity: string | null
+  inventory_unit: Unit | null
+}
+
+export interface SubstitutableIngredient extends RecipeMatchItem {
+  substitutes: SubstituteOption[]
+}
+
+export interface RecipeMatchSummary {
+  id: string
+  name: string
+  source_type: SourceType
+  verification_status: VerificationStatus
+  match_status: RecipeMatchStatus
+  matched_ingredients: RecipeMatchItem[]
+  missing_required_ingredients: RecipeMatchItem[]
+  missing_seasonings: RecipeMatchItem[]
+  missing_optional_ingredients: RecipeMatchItem[]
+  needs_confirmation_ingredients: RecipeMatchItem[]
+  substitutable_ingredients: SubstitutableIngredient[]
+  explanation: string
+}
+
+export interface RecipeMatchResponse extends RecipeMatchSummary {
+  degraded: boolean
+}
+
+export interface RecipeMatchPreferences {
+  max_cooking_time_minutes?: number | null
+}
+
+export interface RecipeRecommendationRequest {
+  limit?: number
+  preferences?: RecipeMatchPreferences | null
+}
+
+export interface RecipeRecommendationResponse {
+  items: RecipeMatchSummary[]
+  degraded: boolean
+}
+
+export interface RecipeSourceMetadata {
+  reference: string | null
+  url: string | null
+  title: string | null
+  retrieved_at: string | null
+  extraction_status: ExtractionStatus
+}
+
+export interface RecipeDiscoveryRequest {
+  query: string
+  limit?: number
+}
+
+export interface RecipeCandidate {
+  id: string | null
+  name: string
+  source_type: SourceType
+  verification_status: VerificationStatus
+  source: RecipeSourceMetadata
+  warning: string | null
+  pending_ingredients: string[]
+}
+
+export interface RecipeDiscoveryResponse {
+  candidates: RecipeCandidate[]
+  degraded: boolean
+  message: string | null
+}
+
+export interface RecipeDetailIngredient {
+  ingredient_id: string
+  canonical_name: string
+  quantity: string | null
+  unit: Unit | null
+  amount_text: string | null
+  role: IngredientRole
+  notes: string | null
+}
+
+export interface RecipeDetailResponse {
+  id: string
+  name: string
+  description: string | null
+  cuisine: string | null
+  difficulty: string | null
+  cooking_time_minutes: number | null
+  servings: number | null
+  source_type: SourceType
+  verification_status: VerificationStatus
+  source: RecipeSourceMetadata
+  reviewed_by: string | null
+  reviewed_at: string | null
+  ingredients: RecipeDetailIngredient[]
+}
+
+export interface ShoppingListCreateRequest {
+  recipe_id: string
+  servings: number
+  client_request_id?: string
+}
+
+export interface ShoppingListItem {
+  id: string
+  ingredient_id: string
+  canonical_name: string
+  role: IngredientRole
+  required_quantity: string | null
+  unit: Unit | null
+  amount_text: string | null
+  item_status: ShoppingListItemStatus
+  reason: ShoppingListReason | null
+  purchased: boolean
+}
+
+export interface OptionalSuggestion {
+  ingredient_id: string
+  canonical_name: string
+  status: OptionalSuggestionStatus
+}
+
+export interface ShoppingList {
+  id: string
+  recipe_id: string | null
+  recipe_name: string
+  status: ShoppingListStatus
+  source_servings: number
+  source_type: SourceType
+  verification_status: VerificationStatus
+  items: ShoppingListItem[]
+  optional_suggestions: OptionalSuggestion[]
+}
+
+export interface ShoppingListSummary {
+  id: string
+  recipe_name: string
+  status: ShoppingListStatus
+  source_servings: number
+  created_at: string
+  item_count: number
+}
+
+export interface ShoppingListListResponse {
+  items: ShoppingListSummary[]
+}
+
 export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 export class ApiRequestError extends Error {
@@ -121,6 +297,22 @@ export interface CookingApi {
   ): Promise<InventoryItem>
   deleteInventoryItem(token: string, itemId: string): Promise<void>
   searchVideos(token: string, query: string, limit: number): Promise<VideoSearchResponse>
+  recommendRecipes(
+    token: string,
+    request: RecipeRecommendationRequest,
+  ): Promise<RecipeRecommendationResponse>
+  matchRecipe(token: string, recipeId: string): Promise<RecipeMatchResponse>
+  discoverRecipes(token: string, request: RecipeDiscoveryRequest): Promise<RecipeDiscoveryResponse>
+  getRecipe(token: string, recipeId: string): Promise<RecipeDetailResponse>
+  createShoppingList(token: string, request: ShoppingListCreateRequest): Promise<ShoppingList>
+  listShoppingLists(token: string, status?: ShoppingListStatus): Promise<ShoppingListListResponse>
+  getShoppingList(token: string, listId: string): Promise<ShoppingList>
+  updateShoppingListItem(
+    token: string,
+    listId: string,
+    itemId: string,
+    purchased: boolean,
+  ): Promise<ShoppingListItem>
 }
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
@@ -191,6 +383,81 @@ export class HttpCookingApi implements CookingApi {
     const params = new URLSearchParams({ q: query })
     params.set('limit', String(limit))
     return this.request<VideoSearchResponse>(`/videos/search?${params.toString()}`, { token })
+  }
+
+  recommendRecipes(
+    token: string,
+    request: RecipeRecommendationRequest,
+  ): Promise<RecipeRecommendationResponse> {
+    return this.request<RecipeRecommendationResponse>('/recipes/recommend', {
+      method: 'POST',
+      token,
+      body: request,
+    })
+  }
+
+  matchRecipe(token: string, recipeId: string): Promise<RecipeMatchResponse> {
+    return this.request<RecipeMatchResponse>(`/recipes/${encodeURIComponent(recipeId)}/match`, {
+      token,
+    })
+  }
+
+  discoverRecipes(
+    token: string,
+    request: RecipeDiscoveryRequest,
+  ): Promise<RecipeDiscoveryResponse> {
+    return this.request<RecipeDiscoveryResponse>('/recipes/discover', {
+      method: 'POST',
+      token,
+      body: request,
+    })
+  }
+
+  getRecipe(token: string, recipeId: string): Promise<RecipeDetailResponse> {
+    return this.request<RecipeDetailResponse>(`/recipes/${encodeURIComponent(recipeId)}`, {
+      token,
+    })
+  }
+
+  createShoppingList(token: string, request: ShoppingListCreateRequest): Promise<ShoppingList> {
+    return this.request<ShoppingList>('/shopping-lists', {
+      method: 'POST',
+      token,
+      body: request,
+    })
+  }
+
+  listShoppingLists(token: string, status?: ShoppingListStatus): Promise<ShoppingListListResponse> {
+    const params = new URLSearchParams()
+    if (status) {
+      params.set('status', status)
+    }
+    const query = params.toString()
+    return this.request<ShoppingListListResponse>(`/shopping-lists${query ? `?${query}` : ''}`, {
+      token,
+    })
+  }
+
+  getShoppingList(token: string, listId: string): Promise<ShoppingList> {
+    return this.request<ShoppingList>(`/shopping-lists/${encodeURIComponent(listId)}`, {
+      token,
+    })
+  }
+
+  updateShoppingListItem(
+    token: string,
+    listId: string,
+    itemId: string,
+    purchased: boolean,
+  ): Promise<ShoppingListItem> {
+    return this.request<ShoppingListItem>(
+      `/shopping-lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(itemId)}`,
+      {
+        method: 'PATCH',
+        token,
+        body: { purchased },
+      },
+    )
   }
 
   private resolveFetcher(): FetchLike {

@@ -2,13 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cookingApi, getErrorMessage, isUnauthorized } from './api/client'
 import type { CookingApi, SessionResponse } from './api/client'
+import { DiscoveryPanel } from './components/DiscoveryPanel'
 import { InventoryPanel } from './components/InventoryPanel'
+import { RecommendationPanel } from './components/RecommendationPanel'
+import { ShoppingListPanel } from './components/ShoppingListPanel'
+import type { ShoppingTarget } from './components/ShoppingListPanel'
 import { VideoSearchPanel } from './components/VideoSearchPanel'
 import { SESSION_TOKEN_STORAGE_KEY } from './config'
 import './App.css'
 
 type SessionStatus = 'connecting' | 'ready' | 'error' | 'expired'
-type Tab = 'inventory' | 'video'
+type Tab = 'inventory' | 'recommend' | 'discover' | 'shopping' | 'video'
 type SessionTokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 interface AppProps {
@@ -25,6 +29,7 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
   )
   const [sessionError, setSessionError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>('inventory')
+  const [shoppingTarget, setShoppingTarget] = useState<ShoppingTarget | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
   const creatingSessionRef = useRef<Promise<SessionResponse> | null>(null)
@@ -68,7 +73,16 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
     setSessionStatus('expired')
     setSessionError('匿名会话已失效。原有库存和采购数据无法恢复，请重新建立会话。')
     setConfirmReset(false)
+    setShoppingTarget(null)
   }, [storage])
+
+  const handleShopRecipe = useCallback((recipeId: string, recipeName: string) => {
+    if (!recipeId) {
+      return
+    }
+    setShoppingTarget({ id: recipeId, name: recipeName })
+    setActiveTab('shopping')
+  }, [])
 
   function beginNewSession() {
     setSessionError(null)
@@ -103,6 +117,7 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
     storage.removeItem(SESSION_TOKEN_STORAGE_KEY)
     setToken(null)
     setActiveTab('inventory')
+    setShoppingTarget(null)
     setConfirmReset(false)
     setSessionStatus('connecting')
     setResetting(false)
@@ -124,8 +139,8 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
           <p className="eyebrow">匿名模式 · 结构化操作优先</p>
           <h1>Cooking Assistant</h1>
           <p className="lede">
-            管理现有食材，确认后保存库存；搜索 Bilibili 视频时只展示来自 Provider
-            的真实结果或明确的官方搜索页。
+            管理现有食材，查看菜谱推荐与可确认的来源候选，生成采购清单，并搜索 Bilibili
+            视频；外部来源会明确展示审核状态与降级信息。
           </p>
         </div>
 
@@ -229,6 +244,39 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
             <button
               type="button"
               role="tab"
+              id="recommend-tab"
+              aria-selected={activeTab === 'recommend'}
+              aria-controls="recommend-panel"
+              className={`nav-tab ${activeTab === 'recommend' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('recommend')}
+            >
+              推荐
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="discover-tab"
+              aria-selected={activeTab === 'discover'}
+              aria-controls="discover-panel"
+              className={`nav-tab ${activeTab === 'discover' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('discover')}
+            >
+              发现
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="shopping-tab"
+              aria-selected={activeTab === 'shopping'}
+              aria-controls="shopping-panel"
+              className={`nav-tab ${activeTab === 'shopping' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('shopping')}
+            >
+              采购清单
+            </button>
+            <button
+              type="button"
+              role="tab"
               id="video-tab"
               aria-selected={activeTab === 'video'}
               aria-controls="video-panel"
@@ -249,6 +297,52 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
               <InventoryPanel api={api} token={token} onUnauthorized={handleUnauthorized} />
             </div>
             <div
+              id="recommend-panel"
+              role="tabpanel"
+              aria-labelledby="recommend-tab"
+              hidden={activeTab !== 'recommend'}
+            >
+              {activeTab === 'recommend' && (
+                <RecommendationPanel
+                  api={api}
+                  token={token}
+                  onUnauthorized={handleUnauthorized}
+                  onShopRecipe={handleShopRecipe}
+                />
+              )}
+            </div>
+            <div
+              id="discover-panel"
+              role="tabpanel"
+              aria-labelledby="discover-tab"
+              hidden={activeTab !== 'discover'}
+            >
+              {activeTab === 'discover' && (
+                <DiscoveryPanel
+                  api={api}
+                  token={token}
+                  onUnauthorized={handleUnauthorized}
+                  onShopRecipe={handleShopRecipe}
+                />
+              )}
+            </div>
+            <div
+              id="shopping-panel"
+              role="tabpanel"
+              aria-labelledby="shopping-tab"
+              hidden={activeTab !== 'shopping'}
+            >
+              {activeTab === 'shopping' && (
+                <ShoppingListPanel
+                  api={api}
+                  token={token}
+                  onUnauthorized={handleUnauthorized}
+                  target={shoppingTarget}
+                  onClearTarget={() => setShoppingTarget(null)}
+                />
+              )}
+            </div>
+            <div
               id="video-panel"
               role="tabpanel"
               aria-labelledby="video-tab"
@@ -262,7 +356,7 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
 
       <footer>
         <p>
-          匿名令牌仅保存在此浏览器，清除浏览器数据后将无法恢复原库存。菜谱推荐、菜谱发现和采购清单将在后续版本接入。
+          匿名令牌仅保存在此浏览器，清除浏览器数据后将无法恢复原库存、采购清单和已保存的候选菜谱。
         </p>
       </footer>
     </div>
