@@ -121,14 +121,18 @@ Milestone 3 退出条件：无 LLM/无外部 Provider 时推荐闭环仍可运�
 
 ## Milestone 4 — 采购清单
 
-- [ ] T040 实现目标菜品配料与库存比较。  
-  验收：按 requested_servings / recipe_servings 缩放；按标准 ID 和兼容单位比较；未审核菜谱、用量未知、数量未知、单位不可兼容均标记需确认且不给精确数；结果符合 DOMAIN_RULES 第 6 节。
-- [ ] T041 实现 ShoppingList / ShoppingListItem 模型与迁移。  
-  验收：字段包含来源快照、来源份数、item_status、reason、purchased 和 client_request_id 去重约束；删除/级联行为符合 DATA_MODEL。
-- [ ] T042 实现采购清单创建、查询和勾选 API。  
-  验收：`POST /shopping-lists` 在用户确认后创建并支持 `client_request_id` 幂等；提供 `GET /shopping-lists`、`GET /shopping-lists/{id}`、`PATCH .../items/{id}`；越权返回 404；不自动修改库存。
-- [ ] T043 编写清单边界和回归测试。  
-  验收：覆盖未知数量、单位不兼容、未审核菜谱、缩放/四舍五入规则、清单快照、可选食材、幂等和跨用户隔离。
+- [x] T040 实现目标菜品配料与库存比较。  
+  验收：按 requested_servings / recipe_servings 缩放；按标准 ID 和兼容单位比较；未审核菜谱、用量未知、数量未知、单位不可兼容均标记需确认且不给精确数；结果符合 DOMAIN_RULES 第 6 节。  
+  实现（2026-12-19）：新增纯函数采购计划器，按标准食材 ID 分组、Decimal 缩放和基本单位换算；处理定量、定性、未知用量、未审核菜谱、菜谱份数未知、库存未知、单位不兼容、同食材汇总和可选食材建议，缺失量四舍五入到 4 位小数。
+- [x] T041 实现 ShoppingList / ShoppingListItem 模型与迁移。  
+  验收：字段包含来源快照、来源份数、item_status、reason、purchased 和 client_request_id 去重约束；删除/级联行为符合 DATA_MODEL。  
+  实现（2026-12-19）：新增 `ShoppingList`/`ShoppingListItem` 模型、状态/原因枚举、用户关系、约束和 Alembic 迁移；保存来源快照、份数、可选建议 JSON 快照、item 状态/原因/购买状态，支持用户级联删除和菜谱删除后保留清单。
+- [x] T042 实现采购清单创建、查询和勾选 API。  
+  验收：`POST /shopping-lists` 在用户确认后创建并支持 `client_request_id` 幂等；提供 `GET /shopping-lists`、`GET /shopping-lists/{id}`、`PATCH .../items/{id}`；越权返回 404；不自动修改库存。  
+  实现（2026-12-19）：新增 `POST/GET /api/v1/shopping-lists`、`GET /api/v1/shopping-lists/{id}` 和 `PATCH .../items/{id}`；创建时保存食谱、库存和可选建议快照，相同用户相同 `client_request_id` 返回原清单；查询和勾选按当前用户隔离，勾选只修改 `purchased`。
+- [x] T043 编写清单边界和回归测试。  
+  验收：覆盖未知数量、单位不兼容、未审核菜谱、缩放/四舍五入规则、清单快照、可选食材、幂等和跨用户隔离。  
+  实现（2026-12-19）：新增规划器、模型和 API 测试，覆盖缩放/四舍五入、库存充足/不足、未知用量、单位不兼容、同食材汇总、未审核菜谱、可选建议、快照与菜谱删除、幂等、参数校验、跨用户隔离和购买勾选不改库存。
 
 Milestone 4 退出条件：清单可以创建、查询和勾选；不产生伪造的精确数量；快照和幂等测试通过。
 

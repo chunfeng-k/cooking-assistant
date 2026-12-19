@@ -11,6 +11,7 @@ from app.repositories.ingredient import (
 )
 from app.repositories.inventory import UserInventoryRepository
 from app.repositories.recipe import RecipeIngredientRepository, RecipeRepository
+from app.repositories.shopping_list import ShoppingListItemRepository, ShoppingListRepository
 from app.repositories.user import UserRepository
 
 __all__ = [
@@ -19,6 +20,8 @@ __all__ = [
     "IngredientSubstitutionRepository",
     "RecipeIngredientRepository",
     "RecipeRepository",
+    "ShoppingListItemRepository",
+    "ShoppingListRepository",
     "SqlAlchemyRepository",
     "UserInventoryRepository",
     "UserRepository",

@@ -13,6 +13,8 @@ def test_models_register_core_tables_and_mappers() -> None:
         "ingredient_substitutions",
         "recipe_ingredients",
         "recipes",
+        "shopping_list_items",
+        "shopping_lists",
         "user_inventory",
         "users",
     } <= set(Base.metadata.tables)

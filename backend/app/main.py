@@ -7,6 +7,7 @@ from app.api.inventory import router as inventory_router
 from app.api.middleware import RateLimitMiddleware
 from app.api.recipes import router as recipes_router
 from app.api.sessions import router as sessions_router
+from app.api.shopping_lists import router as shopping_lists_router
 from app.api.videos import router as videos_router
 from app.core.config import get_settings
 from app.core.exceptions import ApiError
@@ -37,6 +38,7 @@ app.include_router(sessions_router)
 app.include_router(ingredients_router)
 app.include_router(inventory_router)
 app.include_router(recipes_router)
+app.include_router(shopping_lists_router)
 app.include_router(videos_router)
 
 

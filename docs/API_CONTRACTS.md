@@ -444,6 +444,7 @@ Base URL：`/api/v1`
 }
 ```
 - `item_status`：`to_buy` / `needs_confirmation`；`needs_confirmation` 时 `required_quantity` 为空，`reason` 说明原因。
+- `optional_suggestions[].status`：`optional_missing`（缺失或数量不足）或 `optional_needs_confirmation`（无法确定）；可选食材不进入 `items`，也不计入 `item_count`。
 - 只包含未满足的必需食材和调味料；缺失的可选食材只进入 `optional_suggestions`。
 - 未验证菜谱的所有清单项必须为 `needs_confirmation`（或按 `DOMAIN_RULES` 无法精确计算的项），不得返回精确数量。
 - 相同 `client_request_id` 的重复请求返回已有清单；不重复创建。

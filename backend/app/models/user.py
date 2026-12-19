@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
@@ -25,6 +26,9 @@ from app.models.base import (
 )
 from app.models.enums import QuantityStatus, Unit, enum_values
 from app.models.ingredient import Ingredient
+
+if TYPE_CHECKING:
+    from app.models.shopping_list import ShoppingList
 
 
 class User(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
@@ -50,6 +54,12 @@ class User(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
 
     inventory_items: Mapped[list[UserInventory]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    shopping_lists: Mapped[list[ShoppingList]] = relationship(
+        "ShoppingList",
         back_populates="user",
         cascade="all, delete-orphan",
         passive_deletes=True,

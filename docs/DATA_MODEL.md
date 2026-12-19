@@ -132,6 +132,7 @@ V1 的匿名用户。只保存令牌哈希，不保存明文令牌。
 - recipe_source_type: 创建时的来源类型快照
 - recipe_verification_status: 创建时的审核状态快照
 - recipe_servings_snapshot: 创建时的菜谱份数快照，正整数、可空
+- optional_suggestions: JSON 数组，保存创建时的可选食材建议快照（`ingredient_id`、`canonical_name`、`status`）；不进入采购清单项或 `item_count`
 - status: `active / completed`
 - created_at / updated_at
 

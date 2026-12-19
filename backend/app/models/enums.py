@@ -51,6 +51,37 @@ class ExtractionStatus(StrEnum):
     FAILED = "failed"
 
 
+class ShoppingListStatus(StrEnum):
+    """Lifecycle state of a saved shopping list."""
+
+    ACTIVE = "active"
+    COMPLETED = "completed"
+
+
+class ShoppingListItemStatus(StrEnum):
+    """Whether a shopping-list item has a known missing quantity."""
+
+    TO_BUY = "to_buy"
+    NEEDS_CONFIRMATION = "needs_confirmation"
+
+
+class ShoppingListReason(StrEnum):
+    """Why a shopping-list item requires confirmation."""
+
+    INVENTORY_QUANTITY_UNKNOWN = "inventory_quantity_unknown"
+    UNIT_INCOMPATIBLE = "unit_incompatible"
+    RECIPE_QUANTITY_UNKNOWN = "recipe_quantity_unknown"
+    RECIPE_UNVERIFIED = "recipe_unverified"
+    SERVINGS_UNKNOWN = "servings_unknown"
+
+
+class OptionalSuggestionStatus(StrEnum):
+    """Why an optional recipe ingredient appears as a suggestion."""
+
+    OPTIONAL_MISSING = "optional_missing"
+    OPTIONAL_NEEDS_CONFIRMATION = "optional_needs_confirmation"
+
+
 def enum_values(enum_type: type[Enum]) -> list[str]:
     """Return the stored values for a SQLAlchemy Enum column."""
 

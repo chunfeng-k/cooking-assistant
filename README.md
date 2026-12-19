@@ -43,7 +43,9 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。
 
-库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减；经确认的替代规则种子仍待补充（T077）。CI 工作流已在 GitHub Actions 上运行通过。
+库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减；经确认的替代规则种子仍待补充（T077）。
+
+Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /api/v1/shopping-lists`、`GET /api/v1/shopping-lists/{id}` 和 `PATCH /api/v1/shopping-lists/{id}/items/{item_id}` 可创建、查询清单并勾选购买状态；清单保存来源、份数、食材和可选建议快照，按份数缩放、按基本单位比较，未知数量/单位不兼容/未审核菜谱给出 `needs_confirmation` 及原因，创建支持 `client_request_id` 幂等，勾选不修改库存。CI 工作流已在 GitHub Actions 上运行通过。
 
 前端现在可以直接使用已有后端能力：
 
@@ -117,6 +119,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── middleware.py
 │   │   │   ├── recipes.py
 │   │   │   ├── sessions.py
+│   │   │   ├── shopping_lists.py
 │   │   │   └── videos.py
 │   │   ├── core/
 │   │   │   ├── config.py
@@ -130,12 +133,14 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── enums.py
 │   │   │   ├── ingredient.py
 │   │   │   ├── recipe.py
+│   │   │   ├── shopping_list.py
 │   │   │   └── user.py
 │   │   ├── repositories/
 │   │   │   ├── base.py
 │   │   │   ├── ingredient.py
 │   │   │   ├── inventory.py
 │   │   │   ├── recipe.py
+│   │   │   ├── shopping_list.py
 │   │   │   └── user.py
 │   │   ├── providers/
 │   │   │   ├── deepseek_llm.py
@@ -151,6 +156,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── recipe_match.py
 │   │   │   ├── seeds.py
 │   │   │   ├── session.py
+│   │   │   ├── shopping_list.py
 │   │   │   └── video.py
 │   │   ├── services/
 │   │   │   ├── aliases.py
@@ -159,6 +165,8 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── inventory.py
 │   │   │   ├── recipe_discovery.py
 │   │   │   ├── recipe_matching.py
+│   │   │   ├── shopping_list.py
+│   │   │   ├── shopping_list_planning.py
 │   │   │   ├── sessions.py
 │   │   │   ├── units.py
 │   │   │   └── video_search.py
@@ -182,6 +190,9 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_recipe_matching_api.py
 │   │   ├── test_repositories.py
 │   │   ├── test_seed.py
+│   │   ├── test_shopping_list_api.py
+│   │   ├── test_shopping_list_models.py
+│   │   ├── test_shopping_list_planning.py
 │   │   ├── test_sessions.py
 │   │   ├── test_units.py
 │   │   └── test_video_search.py
