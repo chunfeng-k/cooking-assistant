@@ -161,8 +161,9 @@ Milestone 5 退出条件：至少一种视频链路可用或按 ADR 完成回退
 
 ## Milestone 6 — Agent 与前端闭环
 
-- [ ] T060 定义 Agent 输入输出、消息历史限制、意图和 UI 动作类型。  
-  验收：消息/动作 Schema 与 API 契约一致；Agent 动作只是 UI 建议，不执行写入；不保存服务端对话。
+- [x] T060 定义 Agent 输入输出、消息历史限制、意图和 UI 动作类型。  
+  验收：消息/动作 Schema 与 API 契约一致；Agent 动作只是 UI 建议，不执行写入；不保存服务端对话。  
+  实现（2026-12-20）：新增 Agent 历史消息、请求、最终答复、响应、来源及 5 种 UI 动作的 Pydantic Schema；只接受 user/assistant 消息并限制最多 20 条/单条 4000 字符、最后一条必须为 user；定义意图枚举。动作不含写操作，只建议前端确认后调用普通 API。同步扩展 DeepSeek Provider 原生 tool calling（tools/tool_calls/tool 消息、多调用解析）作为 T062 前置，并补配置项 `AGENT_MAX_STEPS`、`AGENT_MAX_HISTORY_MESSAGES`。
 - [ ] T061 实现 Tool Adapter，复用现有 Service。  
   验收：工具对用户数据只读；有工具白名单和参数 Schema；`parse_ingredients` 不写库；不提供库存/采购清单写工具；不复制业务逻辑。
 - [ ] T062 实现单 Agent Tool Loop。  

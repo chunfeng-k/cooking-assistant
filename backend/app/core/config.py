@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_base_url: str | None = None
     llm_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    agent_max_steps: int = Field(default=6, ge=1, le=20)
+    agent_max_history_messages: int = Field(default=20, ge=1, le=20)
     search_provider: str | None = None
     search_base_url: str | None = None
     search_api_key: str | None = None
