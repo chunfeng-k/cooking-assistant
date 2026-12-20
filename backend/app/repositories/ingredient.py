@@ -62,6 +62,24 @@ class IngredientSubstitutionRepository(SqlAlchemyRepository[IngredientSubstituti
 
     model = IngredientSubstitution
 
+    def get_by_pair(
+        self,
+        ingredient_id: UUID,
+        substitute_ingredient_id: UUID,
+    ) -> IngredientSubstitution | None:
+        """Find a substitution by its directed ingredient pair."""
+
+        statement = select(IngredientSubstitution).where(
+            IngredientSubstitution.ingredient_id == ingredient_id,
+            IngredientSubstitution.substitute_ingredient_id == substitute_ingredient_id,
+        )
+        return self.session.scalar(statement)
+
+    def list_all(self) -> list[IngredientSubstitution]:
+        """Load every substitution row for seed reconciliation."""
+
+        return list(self.session.scalars(select(IngredientSubstitution)))
+
     def list_for_ingredient(self, ingredient_id: UUID) -> list[IngredientSubstitution]:
         """List substitutions defined for an ingredient."""
 

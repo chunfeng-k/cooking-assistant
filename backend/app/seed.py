@@ -10,18 +10,20 @@ from sqlalchemy.orm import Session
 
 from app.core.database import session_scope
 from app.models.enums import ExtractionStatus, SourceType
-from app.models.ingredient import Ingredient, IngredientAlias
+from app.models.ingredient import Ingredient, IngredientAlias, IngredientSubstitution
 from app.models.recipe import Recipe, RecipeIngredient
 from app.repositories import (
     IngredientAliasRepository,
     IngredientRepository,
+    IngredientSubstitutionRepository,
     RecipeRepository,
 )
-from app.schemas.seeds import IngredientSeed, RecipeSeed
+from app.schemas.seeds import IngredientSeed, IngredientSubstitutionSeed, RecipeSeed
 from app.services.aliases import normalize_alias
 
 DEFAULT_SEEDS_DIR = Path(__file__).resolve().parent.parent / "seeds"
 CONFIRMED_INGREDIENTS_FILENAME = "confirmed_ingredients.json"
+SUBSTITUTION_SEEDS_FILENAME = "ingredient_substitutions.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +34,15 @@ class SeedResult:
     ingredients_updated: int = 0
     aliases_created: int = 0
     aliases_updated: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class SubstitutionSeedResult:
+    """Counts of created, updated, and removed ingredient substitution rows."""
+
+    substitutions_created: int = 0
+    substitutions_updated: int = 0
+    substitutions_deleted: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +94,45 @@ def load_confirmed_ingredient_seeds(path: Path | None = None) -> list[Ingredient
     if not resolved.exists():
         return []
     return load_ingredient_seeds(resolved)
+
+
+def validate_ingredient_substitutions(
+    seeds: Sequence[IngredientSubstitutionSeed],
+    ingredient_seeds: Sequence[IngredientSeed],
+) -> None:
+    """Validate references, uniqueness, and direction of substitution seed pairs."""
+
+    known_ingredients = {seed.canonical_name for seed in ingredient_seeds}
+    seen_pairs: set[tuple[str, str]] = set()
+    for seed in seeds:
+        missing = sorted(
+            {
+                name
+                for name in (seed.ingredient, seed.substitute_ingredient)
+                if name not in known_ingredients
+            }
+        )
+        if missing:
+            raise ValueError(
+                "Substitution seed references unknown ingredients: " + ", ".join(missing)
+            )
+        pair = (seed.ingredient, seed.substitute_ingredient)
+        if pair in seen_pairs:
+            raise ValueError(
+                f"Duplicate substitution seed pair: {seed.ingredient!r} -> "
+                f"{seed.substitute_ingredient!r}"
+            )
+        seen_pairs.add(pair)
+
+
+def load_substitution_seeds(path: Path) -> list[IngredientSubstitutionSeed]:
+    """Load human-reviewable substitution seeds from JSON."""
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        raise ValueError("Substitution seed file must contain a JSON list")
+
+    return [IngredientSubstitutionSeed.model_validate(item) for item in raw]
 
 
 def validate_recipe_seeds(seeds: Sequence[RecipeSeed]) -> None:
@@ -180,6 +230,82 @@ def seed_ingredients(session: Session, seeds: Sequence[IngredientSeed]) -> SeedR
         ingredients_updated=ingredients_updated,
         aliases_created=aliases_created,
         aliases_updated=aliases_updated,
+    )
+
+
+def seed_substitutions(
+    session: Session,
+    seeds: Sequence[IngredientSubstitutionSeed],
+) -> SubstitutionSeedResult:
+    """Idempotently upsert reviewed substitution seeds and reconcile removed pairs."""
+
+    ingredient_repository = IngredientRepository(session)
+    substitution_repository = IngredientSubstitutionRepository(session)
+    ingredient_cache: dict[str, Ingredient] = {}
+
+    def resolve_ingredient(name: str) -> Ingredient:
+        ingredient = ingredient_cache.get(name)
+        if ingredient is None:
+            ingredient = ingredient_repository.get_by_canonical_name(name)
+            if ingredient is None:
+                raise ValueError(
+                    f"Substitution ingredient {name!r} does not exist; seed ingredients first"
+                )
+            ingredient_cache[name] = ingredient
+        return ingredient
+
+    existing_by_pair = {
+        (row.ingredient_id, row.substitute_ingredient_id): row
+        for row in substitution_repository.list_all()
+    }
+    desired_pairs: set[tuple[UUID, UUID]] = set()
+    substitutions_created = 0
+    substitutions_updated = 0
+    substitutions_deleted = 0
+
+    for seed in seeds:
+        ingredient = resolve_ingredient(seed.ingredient)
+        substitute = resolve_ingredient(seed.substitute_ingredient)
+        if ingredient.id == substitute.id:
+            raise ValueError("Substitution seed must reference two different ingredients")
+        pair = (ingredient.id, substitute.id)
+        if pair in desired_pairs:
+            raise ValueError(
+                f"Duplicate substitution seed pair: {seed.ingredient!r} -> "
+                f"{seed.substitute_ingredient!r}"
+            )
+        desired_pairs.add(pair)
+        row = existing_by_pair.get(pair)
+        if row is None:
+            session.add(
+                IngredientSubstitution(
+                    ingredient_id=ingredient.id,
+                    substitute_ingredient_id=substitute.id,
+                    note=seed.note,
+                    source_reference=seed.source_reference,
+                    is_reviewed=seed.is_reviewed,
+                    reviewed_at=seed.reviewed_at,
+                    reviewed_by=seed.reviewed_by,
+                )
+            )
+            substitutions_created += 1
+            continue
+        row.note = seed.note
+        row.source_reference = seed.source_reference
+        row.is_reviewed = seed.is_reviewed
+        row.reviewed_at = seed.reviewed_at
+        row.reviewed_by = seed.reviewed_by
+        substitutions_updated += 1
+
+    for pair, row in existing_by_pair.items():
+        if pair not in desired_pairs:
+            session.delete(row)
+            substitutions_deleted += 1
+    session.flush()
+    return SubstitutionSeedResult(
+        substitutions_created=substitutions_created,
+        substitutions_updated=substitutions_updated,
+        substitutions_deleted=substitutions_deleted,
     )
 
 
@@ -286,11 +412,14 @@ def main() -> None:
     ingredient_seeds = load_ingredient_seeds(DEFAULT_SEEDS_DIR / "ingredients.json")
     ingredient_seeds.extend(load_confirmed_ingredient_seeds())
     validate_ingredient_seeds(ingredient_seeds)
+    substitution_seeds = load_substitution_seeds(DEFAULT_SEEDS_DIR / SUBSTITUTION_SEEDS_FILENAME)
+    validate_ingredient_substitutions(substitution_seeds, ingredient_seeds)
     recipe_seeds = load_recipe_seeds(DEFAULT_SEEDS_DIR / "recipes.json")
     validate_recipe_ingredients(recipe_seeds, ingredient_seeds)
 
     with session_scope() as session:
         ingredient_result = seed_ingredients(session, ingredient_seeds)
+        substitution_result = seed_substitutions(session, substitution_seeds)
         recipe_result = seed_recipes(session, recipe_seeds)
 
     print(
@@ -307,6 +436,12 @@ def main() -> None:
         f"ingredients: created={recipe_result.recipe_ingredients_created}, "
         f"updated={recipe_result.recipe_ingredients_updated}, "
         f"deleted={recipe_result.recipe_ingredients_deleted}"
+    )
+    print(
+        "Seeded substitutions: "
+        f"created={substitution_result.substitutions_created}, "
+        f"updated={substitution_result.substitutions_updated}, "
+        f"deleted={substitution_result.substitutions_deleted}"
     )
 
 

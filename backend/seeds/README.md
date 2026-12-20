@@ -4,6 +4,7 @@
 
 - `ingredients.json`：62 个标准食材、分类、默认单位和 70 个别名。
 - `confirmed_ingredients.json`：用户在结构化界面明确确认后新增的标准食材；初始为空数组 `[]`，由确认 API 在创建食材/别名并保存库存时原子追加，导入种子时会与 `ingredients.json` 一并加载。
+- `ingredient_substitutions.json`：人工审核过的食材替代规则；初始为空数组 `[]`，规则需逐条确认后填写。
 - `recipes.json`：20 道已审核菜谱及其食材角色、用量和份数。
 
 ## 导入
@@ -12,7 +13,28 @@
 docker compose exec backend python -m app.seed
 ```
 
-也可以在配置好 `DATABASE_URL` 的环境中运行 `python -m app.seed`。导入器按食材标准名和菜谱名执行 upsert，可以重复运行而不产生重复记录。
+也可以在配置好 `DATABASE_URL` 的环境中运行 `python -m app.seed`。导入器按食材标准名和菜谱名执行 upsert，可以重复运行而不产生重复记录。替代规则按 `(ingredient, substitute_ingredient)` 幂等 upsert，并删除种子文件中已移除的数据库规则；因此替代规则文件是该表的种子来源。
+
+## 食材替代规则审核
+
+`ingredient_substitutions.json` 中每条规则格式如下：
+
+```json
+{
+  "ingredient": "被替代的标准食材名",
+  "substitute_ingredient": "库存中可作为替代的标准食材名",
+  "note": "替代说明与限制",
+  "source_reference": "审核依据",
+  "is_reviewed": true,
+  "reviewed_by": "审核人",
+  "reviewed_at": "2026-12-20T00:00:00Z"
+}
+```
+
+- `ingredient` 是菜谱需要但库存缺失的食材；`substitute_ingredient` 是库存中已有的替代食材。
+- 只有人工审核通过的规则才能设置 `is_reviewed: true`，且必须同时填写 `reviewed_by`、带时区的 `reviewed_at` 和 `source_reference`。
+- 未审核规则可以保留为草稿，但不能填写审核人/审核时间，导入后也不会参与匹配。
+- V1 替代关系只做提示，不自动换算数量、不扣减库存，也不保证适用于所有菜品；`note` 应写清适用限制。
 
 ## 人工审核要求
 

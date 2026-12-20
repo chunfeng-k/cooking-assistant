@@ -43,7 +43,7 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。推荐与单菜谱匹配的解释已接入 DeepSeek（T035），LLM 只替换解释文本；失败或非法输出回退确定性模板并标记 `degraded=true`。
 
-库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减；经确认的替代规则种子仍待补充（T077）。
+库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减；T077 的替代规则 Schema、校验与幂等导入脚手架已就绪，种子文件仍为空，等待逐条确认规则。
 
 Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /api/v1/shopping-lists`、`GET /api/v1/shopping-lists/{id}` 和 `PATCH /api/v1/shopping-lists/{id}/items/{item_id}` 可创建、查询清单并勾选购买状态；清单保存来源、份数、食材和可选建议快照，按份数缩放、按基本单位比较，未知数量/单位不兼容/未审核菜谱给出 `needs_confirmation` 及原因，创建支持 `client_request_id` 幂等，勾选不修改库存。CI 工作流已在 GitHub Actions 上运行通过。
 
@@ -118,6 +118,8 @@ docker compose exec backend python -m app.seed
 │   ├── seeds/
 │   │   ├── README.md
 │   │   ├── ingredients.json
+│   │   ├── confirmed_ingredients.json
+│   │   ├── ingredient_substitutions.json
 │   │   └── recipes.json
 │   ├── app/
 │   │   ├── api/

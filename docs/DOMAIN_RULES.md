@@ -64,6 +64,7 @@
 - V1 中替代只做“可替代”提示，不自动换算替代食材的使用数量，也不把替代食材数量计入库存扣减。采购清单不为替代食材自动扣减数量。
 - V1 中，已审核替代食材在当前用户库存中存在且数量已知为正数时视为可用；库存数量未知或为零的替代食材不改变整体匹配状态。
 - 替代关系可以为空；没有替代时按直接匹配判断。
+- 经审核替代规则来自 `backend/seeds/ingredient_substitutions.json`，由 `python -m app.seed` 幂等导入并清理已移除的规则；`is_reviewed=true` 必须带 `reviewed_by`、`reviewed_at` 和 `source_reference`，不得由模型自动生成或自动审核。
 
 ### 4.4 推荐范围
 

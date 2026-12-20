@@ -40,6 +40,31 @@ class IngredientSeed(BaseModel):
     aliases: list[IngredientAliasSeed] = Field(default_factory=list)
 
 
+class IngredientSubstitutionSeed(BaseModel):
+    """A human-reviewed ingredient substitution rule from the seed catalog."""
+
+    ingredient: NameText
+    substitute_ingredient: NameText
+    note: NoteText | None = None
+    source_reference: SourceText | None = None
+    is_reviewed: bool = False
+    reviewed_by: ReviewerText | None = None
+    reviewed_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def validate_substitution(self) -> Self:
+        if self.ingredient == self.substitute_ingredient:
+            raise ValueError("substitution pair must contain two different ingredients")
+        if self.is_reviewed:
+            if not self.reviewed_by or self.reviewed_at is None:
+                raise ValueError("reviewed substitutions require reviewer metadata")
+            if not self.source_reference:
+                raise ValueError("reviewed substitutions require a source reference")
+        elif self.reviewed_by is not None or self.reviewed_at is not None:
+            raise ValueError("unreviewed substitutions must not contain reviewer metadata")
+        return self
+
+
 class RecipeIngredientSeed(BaseModel):
     """A single recipe ingredient requirement from the seed catalog."""
 
