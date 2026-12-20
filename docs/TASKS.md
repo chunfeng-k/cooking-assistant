@@ -164,8 +164,9 @@ Milestone 5 退出条件：至少一种视频链路可用或按 ADR 完成回退
 - [x] T060 定义 Agent 输入输出、消息历史限制、意图和 UI 动作类型。  
   验收：消息/动作 Schema 与 API 契约一致；Agent 动作只是 UI 建议，不执行写入；不保存服务端对话。  
   实现（2026-12-20）：新增 Agent 历史消息、请求、最终答复、响应、来源及 5 种 UI 动作的 Pydantic Schema；只接受 user/assistant 消息并限制最多 20 条/单条 4000 字符、最后一条必须为 user；定义意图枚举。动作不含写操作，只建议前端确认后调用普通 API。同步扩展 DeepSeek Provider 原生 tool calling（tools/tool_calls/tool 消息、多调用解析）作为 T062 前置，并补配置项 `AGENT_MAX_STEPS`、`AGENT_MAX_HISTORY_MESSAGES`。
-- [ ] T061 实现 Tool Adapter，复用现有 Service。  
-  验收：工具对用户数据只读；有工具白名单和参数 Schema；`parse_ingredients` 不写库；不提供库存/采购清单写工具；不复制业务逻辑。
+- [x] T061 实现 Tool Adapter，复用现有 Service。  
+  验收：工具对用户数据只读；有工具白名单和参数 Schema；`parse_ingredients` 不写库；不提供库存/采购清单写工具；不复制业务逻辑。  
+  实现（2026-12-20）：新增 `CookingToolRegistry`，提供 parse_ingredients、get_inventory、discover_recipes、recommend_recipes、get_recipe_details、calculate_missing_ingredients、search_cooking_videos 七个只读适配器；用户来自当前会话，工具参数不接受 user_id；所有参数都经过 Pydantic Schema 校验，不提供任何库存或采购清单写工具。发现工具复用 RecipeDiscoveryService 并只可能保存共享 draft 菜谱，不修改用户数据；同时抽出 RecipeDetailService 与发现/视频运行时构造器，供 HTTP 与 Agent 共用。
 - [ ] T062 实现单 Agent Tool Loop。  
   验收：使用 DeepSeek 工具调用与轻量循环（不引入 LangChain/LangGraph）；白名单、最大步数、超时、参数校验和一个错误降级齐全；外部内容不能改变指令；LLM 不可用时明确失败；Mock LLM 测试覆盖。
 - [ ] T079 实现 Agent API。  

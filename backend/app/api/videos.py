@@ -4,19 +4,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import CurrentUser, SessionDep
-from app.core.config import get_settings
 from app.core.exceptions import ApiError
-from app.providers.deepseek_search import build_deepseek_search_client
-from app.providers.video import (
-    BilibiliDeepSeekVideoSearchProvider,
-    BilibiliSearchPageProvider,
-)
 from app.repositories import RecipeRepository
 from app.schemas.video import VideoSearchResponse
 from app.services.video_search import (
     VideoProviderUnavailableError,
     VideoSearchService,
 )
+from app.services.video_search_runtime import build_video_search_service
 
 router = APIRouter(prefix="/api/v1", tags=["videos"])
 
@@ -24,11 +19,7 @@ router = APIRouter(prefix="/api/v1", tags=["videos"])
 def get_video_search_service() -> VideoSearchService:
     """Build the configured Bilibili video search service."""
 
-    settings = get_settings()
-    return VideoSearchService(
-        primary=BilibiliDeepSeekVideoSearchProvider(build_deepseek_search_client(settings)),
-        fallback=BilibiliSearchPageProvider(),
-    )
+    return build_video_search_service()
 
 
 VideoSearchServiceDep = Annotated[VideoSearchService, Depends(get_video_search_service)]
