@@ -7,13 +7,21 @@ from app.api.deps import CurrentUser, SessionDep
 from app.core.config import get_settings
 from app.core.exceptions import ApiError
 from app.providers.deepseek_llm import build_deepseek_llm_client
+from app.providers.ingredient_substitution_llm import (
+    IngredientSubstitutionSuggester,
+    build_ingredient_substitution_suggester,
+)
 from app.providers.recipe_explanation import DeepSeekRecipeExplainer
+from app.schemas.ingredient_substitution import SubstitutionSuggestionResponse
 from app.schemas.recipe import RecipeDetailResponse
 from app.schemas.recipe_discovery import RecipeDiscoveryQuery, RecipeDiscoveryResult
 from app.schemas.recipe_match import (
     RecipeMatchResponse,
     RecipeRecommendationRequest,
     RecipeRecommendationResponse,
+)
+from app.services.ingredient_substitution_suggestions import (
+    IngredientSubstitutionSuggestionService,
 )
 from app.services.recipe_detail import RecipeDetailService
 from app.services.recipe_discovery import RecipeDiscoveryService
@@ -42,6 +50,18 @@ def get_recipe_explainer() -> RecipeExplainer:
 
 
 RecipeExplainerDep = Annotated[RecipeExplainer, Depends(get_recipe_explainer)]
+
+
+def get_ingredient_substitution_suggester() -> IngredientSubstitutionSuggester | None:
+    """Build the optional DeepSeek suggester for missing-ingredient substitutions."""
+
+    return build_ingredient_substitution_suggester(get_settings())
+
+
+SubstitutionSuggesterDep = Annotated[
+    IngredientSubstitutionSuggester | None,
+    Depends(get_ingredient_substitution_suggester),
+]
 
 
 @router.post("/recipes/discover", response_model=RecipeDiscoveryResult)
@@ -105,3 +125,28 @@ def get_recipe_match(
             status_code=404,
         )
     return match
+
+
+@router.post(
+    "/recipes/{recipe_id}/substitution-suggestions",
+    response_model=SubstitutionSuggestionResponse,
+)
+def suggest_ingredient_substitutions(
+    recipe_id: UUID,
+    current_user: CurrentUser,
+    session: SessionDep,
+    suggester: SubstitutionSuggesterDep,
+) -> SubstitutionSuggestionResponse:
+    """Ask the optional LLM for substitutes when required ingredients are missing."""
+
+    result = IngredientSubstitutionSuggestionService(
+        session,
+        suggester=suggester,
+    ).suggest(current_user, recipe_id)
+    if result is None:
+        raise ApiError(
+            code="NOT_FOUND",
+            message="菜谱不存在",
+            status_code=404,
+        )
+    return result

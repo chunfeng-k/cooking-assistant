@@ -43,7 +43,7 @@ Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线
 
 同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。推荐与单菜谱匹配的解释已接入 DeepSeek（T035），LLM 只替换解释文本；失败或非法输出回退确定性模板并标记 `degraded=true`。
 
-库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减；T077 的替代规则 Schema、校验与幂等导入脚手架已就绪，种子文件仍为空，等待逐条确认规则。
+库存-菜谱确定性匹配与推荐已接入：`POST /api/v1/recipes/recommend` 只从 curated + verified 推荐池返回结果，`GET /api/v1/recipes/{recipe_id}/match` 返回单菜谱匹配摘要；使用 Decimal、标准食材 ID 和单位维度换算，不依赖 LLM。已审核替代关系会作为可替代提示输出，但替代数量不换算、不自动扣减。T077 的替代规则种子初始为空：菜谱缺少必需食材时，在详情中可按需让 DeepSeek 基于当前库存生成替代建议；只有用户采纳后才写入种子并用于后续匹配。
 
 Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /api/v1/shopping-lists`、`GET /api/v1/shopping-lists/{id}` 和 `PATCH /api/v1/shopping-lists/{id}/items/{item_id}` 可创建、查询清单并勾选购买状态；清单保存来源、份数、食材和可选建议快照，按份数缩放、按基本单位比较，未知数量/单位不兼容/未审核菜谱给出 `needs_confirmation` 及原因，创建支持 `client_request_id` 幂等，勾选不修改库存。CI 工作流已在 GitHub Actions 上运行通过。
 
@@ -53,11 +53,14 @@ V1 单 Agent 后端与助手面板已接入（T060–T062/T079/T080）：`POST /
 
 新食材确认入库（T083）：当确定性解析和现有标准食材映射都失败时，对未识别名称使用 DeepSeek Search 联网检索并由 LLM 生成结构化新食材建议（标准名、类别、默认单位、别名、理由、置信度和实际检索来源）。解析接口只在候选项上返回 `proposed_new_ingredient`，不写库。只有用户在库存页或助手动作卡中明确点击确认后，前端才调用 `POST /api/v1/ingredients/confirm`：创建 Ingredient 及别名、保存当前用户库存，并把确认项追加到 `backend/seeds/confirmed_ingredients.json`；标准名或别名冲突返回 409。未确认不会创建食材、不会写入库存或种子库，种子导入命令会同时加载确认种子文件。
 
+按需 AI 替代建议（T077）：菜谱详情中对缺失的必需食材提供“让 AI 想想替代方案”入口。`POST /api/v1/recipes/{recipe_id}/substitution-suggestions` 只让 DeepSeek 从当前库存中数量已知为正的已有食材里挑选，返回经 Schema 校验的缺失食材 → 替代食材、理由、置信度和库存量；该接口不写数据库、不写种子库、也不改变匹配状态。只有用户点击“采纳并加入种子库”后，`POST /api/v1/ingredients/substitutions` 才写入经审核替代规则和 `backend/seeds/ingredient_substitutions.json`，并立即参与后续匹配。未采纳的建议不会落库。
+
 前端现在可以直接使用已有后端能力：
 
 - 自动创建并复用匿名会话，令牌保存在浏览器本地；会话失效时明确提示并支持重新建立，重置会话需要确认并会删除当前库存。
 - 库存：输入自然语言食材，解析后确认食材映射、数量、单位和数量状态；保存前显示覆盖已有库存的影响，未识别项不能保存；支持库存编辑和删除。
 - 推荐：展示匹配状态、解释、已拥有/缺失/需确认/可替代分组，并可查看菜谱详情。
+- 菜谱详情中的 AI 替代建议：缺少必需食材时让 DeepSeek 结合当前库存生成候选；建议不会自动保存，只有点击采纳后才会写入替代种子并刷新匹配结果。
 - 发现：展示来源类型、审核状态、真实来源 URL/标题、警告和未匹配配料；外部候选不显示为已验证。
 - 详情与采购清单：详情弹窗同时加载当前库存匹配；从推荐或发现选择菜谱后可确认份数创建采购清单、查看快照、勾选购买状态和可选建议，勾选不会修改库存。
 - 助手：根据当前库存推荐菜谱，并在推荐后主动询问是否要看视频教程；每道推荐菜都有独立的“看『菜名』的视频教程”入口，合并在同一张视频教程卡片中。用户点击某道菜后把确认消息发回同一助手，对话内展示该菜的真实 B 站视频链接。本地保存最近 20 条对话并支持清空；展示回复、来源、警告和 UI 动作建议；库存保存建议需要用户点击确认后调用普通 API，采购清单建议进入采购清单页确认份数。

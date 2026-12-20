@@ -48,6 +48,8 @@
 
 约束：`unique(ingredient_id, substitute_ingredient_id)`；`ingredient_id <> substitute_ingredient_id`。未审核记录不参与匹配状态判定。
 
+替代规则种子为 `backend/seeds/ingredient_substitutions.json`，初始为空。模型按需生成的替代建议不写入本表；只有用户在菜谱详情中明确采纳后，才追加/更新 `is_reviewed=true` 的种子记录（审核人记为匿名会话用户，来源为采纳 AI 替代建议），并由导入逻辑同步为本表记录。
+
 ## 4. User
 
 V1 的匿名用户。只保存令牌哈希，不保存明文令牌。

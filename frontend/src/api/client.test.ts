@@ -338,6 +338,60 @@ describe('HttpCookingApi', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(request)
   })
 
+  it('requests AI substitution suggestions and posts only an explicit adoption', async () => {
+    const fetchMock = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          recipe_id: 'recipe-2',
+          recipe_name: '网页菜谱',
+          suggestions: [],
+          degraded: false,
+          message: null,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            ingredient_id: 'chicken',
+            ingredient_name: '鸡胸肉',
+            substitute_ingredient_id: 'chicken-thigh',
+            substitute_ingredient_name: '鸡腿肉',
+            note: '口感接近',
+            source_reference: '用户采纳 AI 替代建议',
+            reviewed_by: '匿名会话用户',
+            reviewed_at: '2026-12-20T12:00:00Z',
+          },
+          201,
+        ),
+      )
+    const api = new HttpCookingApi('http://api.test', fetchMock)
+
+    await api.suggestIngredientSubstitutions('session-token', 'recipe-2')
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'http://api.test/api/v1/recipes/recipe-2/substitution-suggestions',
+    )
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
+      Authorization: 'Bearer session-token',
+    })
+
+    const adoptionRequest = {
+      ingredient_id: 'chicken',
+      substitute_ingredient_id: 'chicken-thigh',
+      note: '口感接近',
+    }
+    const adopted = await api.adoptIngredientSubstitution('session-token', adoptionRequest)
+    expect(fetchMock.mock.calls[1][0]).toBe('http://api.test/api/v1/ingredients/substitutions')
+    expect(fetchMock.mock.calls[1][1]?.method).toBe('POST')
+    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({
+      Authorization: 'Bearer session-token',
+      'Content-Type': 'application/json',
+    })
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual(adoptionRequest)
+    expect(adopted.substitute_ingredient_name).toBe('鸡腿肉')
+  })
+
   it('converts network failures into a clear ApiRequestError', async () => {
     const fetchMock = vi.fn<FetchLike>(async () => {
       throw new TypeError('Failed to fetch')

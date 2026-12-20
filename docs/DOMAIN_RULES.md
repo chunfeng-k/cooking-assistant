@@ -60,11 +60,13 @@
 
 ### 4.3 替代规则
 
-- 只有数据中被人工审核标记的 `IngredientSubstitution` 记录才参与匹配；未审核记录只可作为提示，不能改变匹配状态。
+- 只有数据中被人工审核标记的 `IngredientSubstitution` 记录才参与匹配；用户明确采纳 AI 建议后形成的 `is_reviewed=true` 记录属于人工审核结果，模型建议本身不是已审核记录，不能改变匹配状态。
 - V1 中替代只做“可替代”提示，不自动换算替代食材的使用数量，也不把替代食材数量计入库存扣减。采购清单不为替代食材自动扣减数量。
 - V1 中，已审核替代食材在当前用户库存中存在且数量已知为正数时视为可用；库存数量未知或为零的替代食材不改变整体匹配状态。
 - 替代关系可以为空；没有替代时按直接匹配判断。
-- 经审核替代规则来自 `backend/seeds/ingredient_substitutions.json`，由 `python -m app.seed` 幂等导入并清理已移除的规则；`is_reviewed=true` 必须带 `reviewed_by`、`reviewed_at` 和 `source_reference`，不得由模型自动生成或自动审核。
+- 经审核替代规则来自 `backend/seeds/ingredient_substitutions.json`，由 `python -m app.seed` 幂等导入并清理已移除的规则；`is_reviewed=true` 必须带 `reviewed_by`、`reviewed_at` 和 `source_reference`。模型可以产生替代建议，但不得自动写入替代规则或自动标记为已审核。
+- 缺少必需食材时，可按需调用 LLM，基于缺失必需食材和当前用户库存中数量已知为正的候选生成替代建议；模型输出必须经 Schema 校验且只能引用提供的食材 ID。建议不写数据库、不写种子库，也不改变匹配状态。
+- 只有用户在界面明确点击“采纳并加入种子库”后，才写入 `is_reviewed=true` 的 `IngredientSubstitution` 和确认种子文件，并立即用于后续匹配；替代仍然只做提示，不自动换算数量或扣减库存。
 
 ### 4.4 推荐范围
 

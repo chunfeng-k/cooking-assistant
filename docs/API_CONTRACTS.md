@@ -432,6 +432,66 @@ Base URL：`/api/v1`
 - LLM 解释失败时保留确定性 `explanation` 并设置 `degraded=true`；匹配状态、数量和替代关系不变。
 - 只读；不创建采购清单或库存记录。
 
+### POST /recipes/{recipe_id}/substitution-suggestions
+
+- 认证：需要。用于菜谱存在缺失的必需食材时，让模型结合当前库存思考替代方案。前端在菜谱详情中由用户点击“让 AI 想想替代方案”触发。
+- 请求：无请求体。
+- 响应 200：
+```json
+{
+  "recipe_id": "uuid",
+  "recipe_name": "青椒肉丝",
+  "suggestions": [
+    {
+      "missing_ingredient_id": "uuid",
+      "missing_ingredient_name": "猪瘦肉",
+      "required_quantity": "200",
+      "unit": "g",
+      "amount_text": null,
+      "substitute_ingredient_id": "uuid",
+      "substitute_ingredient_name": "鸡胸肉",
+      "inventory_quantity": "500",
+      "inventory_unit": "g",
+      "reason": "鸡胸肉同为瘦肉，切丝后口感接近，适合快炒。",
+      "confidence": 0.82
+    }
+  ],
+  "degraded": false,
+  "message": null
+}
+```
+- 只允许引用当前菜谱的 `missing_required_ingredients` 和当前用户库存中数量状态为 known 且大于 0 的已有食材 ID；模型输出经 Pydantic Schema 校验，服务端还会过滤不存在的 ID、自我替代、重复项、已经采纳的替代关系和每种缺失食材超过 3 条的条目。
+- 该接口只返回建议：**不写数据库、不写种子库、不改变 `match_status` 或 `substitutable_ingredients`**。没有缺失必需食材、没有可用候选或没有合理建议时返回空 `suggestions` 和 `message`；LLM 不可用时 `degraded=true` 并给出说明。
+- 菜谱不存在返回 404；未认证返回 401。
+
+### POST /ingredients/substitutions
+
+- 认证：需要。用户在菜谱详情中明确点击“采纳并加入种子库”后调用。
+- 请求：
+```json
+{
+  "ingredient_id": "uuid",
+  "substitute_ingredient_id": "uuid",
+  "note": "鸡胸肉同为瘦肉，切丝后口感接近，适合快炒。"
+}
+```
+- 响应 201：
+```json
+{
+  "ingredient_id": "uuid",
+  "ingredient_name": "猪瘦肉",
+  "substitute_ingredient_id": "uuid",
+  "substitute_ingredient_name": "鸡胸肉",
+  "note": "鸡胸肉同为瘦肉，切丝后口感接近，适合快炒。",
+  "source_reference": "用户采纳 AI 替代建议",
+  "reviewed_by": "匿名会话用户",
+  "reviewed_at": "2026-12-20T12:00:00Z"
+}
+```
+- 服务端校验两个食材存在且不同，替代食材当前在用户库存中数量状态为 known 且大于 0；食材不存在返回 404，库存不可用返回 422。
+- 成功后把规则 upsert 到 `backend/seeds/ingredient_substitutions.json`（`is_reviewed=true`、`reviewed_by="匿名会话用户"`、`source_reference="用户采纳 AI 替代建议"`、带时区的 `reviewed_at`），同步写入数据库，并立即参与当前用户后续匹配中的 `substitutable_ingredients` 提示。规则初始种子为空 `[]`。
+- 与现有替代对重复时更新同一条规则；并发或唯一约束冲突返回 409；种子写入失败返回 503 并回滚数据库。未采纳的模型建议不会调用此接口，也不会落库。
+
 ## 5. 采购清单
 
 ### POST /shopping-lists

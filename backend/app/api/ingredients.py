@@ -11,6 +11,10 @@ from app.schemas.ingredient_creation import (
     IngredientCreatedResponse,
 )
 from app.schemas.ingredient_parse import IngredientParseRequest, IngredientParseResult
+from app.schemas.ingredient_substitution import (
+    AdoptedSubstitutionResponse,
+    AdoptSubstitutionRequest,
+)
 from app.services.ingredient_creation import (
     IngredientConflictError,
     IngredientCreationService,
@@ -19,7 +23,13 @@ from app.services.ingredient_parse_runtime import build_ingredient_parse_service
 from app.services.ingredient_search import IngredientSearchService
 from app.services.ingredient_seed_store import (
     ConfirmedIngredientSeedStore,
+    ConfirmedIngredientSubstitutionSeedStore,
     IngredientSeedStoreError,
+)
+from app.services.ingredient_substitution_adoption import (
+    IngredientSubstitutionAdoptionService,
+    IngredientSubstitutionNotFoundError,
+    IngredientSubstitutionUnavailableError,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["ingredients"])
@@ -34,6 +44,18 @@ def get_confirmed_ingredient_seed_store() -> ConfirmedIngredientSeedStore:
 ConfirmedIngredientSeedStoreDep = Annotated[
     ConfirmedIngredientSeedStore,
     Depends(get_confirmed_ingredient_seed_store),
+]
+
+
+def get_confirmed_ingredient_substitution_seed_store() -> ConfirmedIngredientSubstitutionSeedStore:
+    """Build the runtime store for user-adopted substitution seeds."""
+
+    return ConfirmedIngredientSubstitutionSeedStore()
+
+
+ConfirmedIngredientSubstitutionSeedStoreDep = Annotated[
+    ConfirmedIngredientSubstitutionSeedStore,
+    Depends(get_confirmed_ingredient_substitution_seed_store),
 ]
 
 
@@ -101,6 +123,51 @@ def confirm_new_ingredient(
         raise ApiError(
             code="CONFLICT",
             message="食材或别名已存在，请重新解析后确认",
+            status_code=409,
+        ) from exc
+    session.commit()
+    return result
+
+
+@router.post(
+    "/ingredients/substitutions",
+    response_model=AdoptedSubstitutionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def adopt_ingredient_substitution(
+    payload: AdoptSubstitutionRequest,
+    current_user: CurrentUser,
+    session: SessionDep,
+    seed_store: ConfirmedIngredientSubstitutionSeedStoreDep,
+) -> AdoptedSubstitutionResponse:
+    """Save an explicitly adopted substitution rule and use it in matching."""
+
+    service = IngredientSubstitutionAdoptionService(session, seed_store=seed_store)
+    try:
+        result = service.adopt(current_user, payload)
+    except IngredientSubstitutionNotFoundError as exc:
+        session.rollback()
+        raise ApiError(code="NOT_FOUND", message=str(exc), status_code=404) from exc
+    except IngredientSubstitutionUnavailableError as exc:
+        session.rollback()
+        raise ApiError(
+            code="VALIDATION_ERROR",
+            message=str(exc),
+            status_code=422,
+            details=[{"field": "substitute_ingredient_id", "reason": str(exc)}],
+        ) from exc
+    except IngredientSeedStoreError as exc:
+        session.rollback()
+        raise ApiError(
+            code="INGREDIENT_SEED_UNAVAILABLE",
+            message="无法更新确认种子库，替代规则未保存",
+            status_code=503,
+        ) from exc
+    except IntegrityError as exc:
+        session.rollback()
+        raise ApiError(
+            code="CONFLICT",
+            message="替代规则已存在或发生冲突，请刷新后重试",
             status_code=409,
         ) from exc
     session.commit()

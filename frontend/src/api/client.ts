@@ -191,6 +191,45 @@ export interface RecipeRecommendationResponse {
   degraded: boolean
 }
 
+export interface SubstitutionSuggestion {
+  missing_ingredient_id: string
+  missing_ingredient_name: string
+  required_quantity: string | null
+  unit: Unit | null
+  amount_text: string | null
+  substitute_ingredient_id: string
+  substitute_ingredient_name: string
+  inventory_quantity: string | null
+  inventory_unit: Unit | null
+  reason: string
+  confidence: number
+}
+
+export interface SubstitutionSuggestionResponse {
+  recipe_id: string
+  recipe_name: string
+  suggestions: SubstitutionSuggestion[]
+  degraded: boolean
+  message: string | null
+}
+
+export interface AdoptSubstitutionRequest {
+  ingredient_id: string
+  substitute_ingredient_id: string
+  note: string | null
+}
+
+export interface AdoptedSubstitutionResponse {
+  ingredient_id: string
+  ingredient_name: string
+  substitute_ingredient_id: string
+  substitute_ingredient_name: string
+  note: string | null
+  source_reference: string
+  reviewed_by: string
+  reviewed_at: string
+}
+
 export interface RecipeSourceMetadata {
   reference: string | null
   url: string | null
@@ -420,6 +459,14 @@ export interface CookingApi {
     request: RecipeRecommendationRequest,
   ): Promise<RecipeRecommendationResponse>
   matchRecipe(token: string, recipeId: string): Promise<RecipeMatchResponse>
+  suggestIngredientSubstitutions(
+    token: string,
+    recipeId: string,
+  ): Promise<SubstitutionSuggestionResponse>
+  adoptIngredientSubstitution(
+    token: string,
+    request: AdoptSubstitutionRequest,
+  ): Promise<AdoptedSubstitutionResponse>
   discoverRecipes(token: string, request: RecipeDiscoveryRequest): Promise<RecipeDiscoveryResponse>
   getRecipe(token: string, recipeId: string): Promise<RecipeDetailResponse>
   createShoppingList(token: string, request: ShoppingListCreateRequest): Promise<ShoppingList>
@@ -529,6 +576,27 @@ export class HttpCookingApi implements CookingApi {
   matchRecipe(token: string, recipeId: string): Promise<RecipeMatchResponse> {
     return this.request<RecipeMatchResponse>(`/recipes/${encodeURIComponent(recipeId)}/match`, {
       token,
+    })
+  }
+
+  suggestIngredientSubstitutions(
+    token: string,
+    recipeId: string,
+  ): Promise<SubstitutionSuggestionResponse> {
+    return this.request<SubstitutionSuggestionResponse>(
+      `/recipes/${encodeURIComponent(recipeId)}/substitution-suggestions`,
+      { method: 'POST', token },
+    )
+  }
+
+  adoptIngredientSubstitution(
+    token: string,
+    request: AdoptSubstitutionRequest,
+  ): Promise<AdoptedSubstitutionResponse> {
+    return this.request<AdoptedSubstitutionResponse>('/ingredients/substitutions', {
+      method: 'POST',
+      token,
+      body: request,
     })
   }
 

@@ -841,6 +841,53 @@ a:focus-visible {
   font-size: 0.9rem;
 }
 
+.substitution-suggestions {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px dashed #d8b493;
+  border-radius: 12px;
+  background: #fffbeb;
+}
+
+.substitution-suggestions h4 {
+  margin: 0;
+}
+
+.substitution-suggestions > .button,
+.substitution-suggestion-card .button {
+  justify-self: start;
+}
+
+.substitution-suggestion-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.substitution-suggestion-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #eadfd3;
+  border-radius: 10px;
+  background: #fffdf9;
+}
+
+.substitution-suggestion-card p {
+  margin: 0;
+}
+
+.substitution-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .match-list,
 .detail-ingredient-list,
 .shopping-item-list,

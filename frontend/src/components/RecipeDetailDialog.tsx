@@ -12,6 +12,7 @@ import {
   formatQuantity,
 } from '../recipeLabels'
 import { RecipeMatchDetails } from './RecipeMatchDetails'
+import { SubstitutionSuggestionsPanel } from './SubstitutionSuggestionsPanel'
 
 interface RecipeDetailDialogProps {
   api: CookingApi
@@ -49,6 +50,11 @@ export function RecipeDetailDialog({
       api.matchRecipe(token, recipeId),
     ])
     return { recipeDetail, recipeMatch }
+  }, [api, recipeId, token])
+
+  const refreshMatch = useCallback(async () => {
+    const updated = await api.matchRecipe(token, recipeId)
+    setMatch(updated)
   }, [api, recipeId, token])
 
   useEffect(() => {
@@ -195,6 +201,17 @@ export function RecipeDetailDialog({
                   </p>
                 )}
                 <RecipeMatchDetails summary={match} />
+                {match.missing_required_ingredients.length > 0 && (
+                  <SubstitutionSuggestionsPanel
+                    key={recipeId}
+                    api={api}
+                    token={token}
+                    recipeId={recipeId}
+                    missingRequiredCount={match.missing_required_ingredients.length}
+                    onUnauthorized={onUnauthorized}
+                    onAdopted={refreshMatch}
+                  />
+                )}
               </section>
             )}
 

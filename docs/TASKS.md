@@ -101,9 +101,9 @@ Milestone 2 退出条件：无 LLM 条件下完成文本解析到用户确认保
 - [x] T076 实现 RecipeDiscoveryService 的 V1 顺序和降级。  
   验收：优先 curated，按需回退到 llm_generated / web_retrieved；外部失败不编造结果；外部候选不进入推荐池；来源标记、审核状态和元数据正确；Fake Provider 测试覆盖。  
   实现（2026-12-19）：服务按来源顺序编排 Provider；来源错误转成明确降级信息，无结果时返回空候选和提示；外部候选只写 `draft`，不会进入 curated+verified 推荐池；Fake Provider 测试覆盖顺序、降级、无结果和 limit。
-- [ ] T077 准备已审核的食材替代规则并接入匹配。  
-  验收：IngredientSubstitution 有经审核种子；匹配结果返回可替代项；替代只做提示，不自动换算数量、不自动扣减；未审核替代不参与判定；测试覆盖。  
-  部分实现（2026-12-19）：匹配服务已支持读取已审核替代关系并返回可替代项；未审核替代不参与判定，替代数量不换算、不扣减。经审核的替代规则种子尚未补充，避免未经确认编造烹饪替代关系。2026-12-20：新增 `ingredient_substitutions.json`、`IngredientSubstitutionSeed`、引用/重复/审核元数据校验、幂等导入与移除规则清理，并接入 `python -m app.seed`；种子文件仍为空，等待用户逐条确认替代规则后填写。
+- [x] T077 实现按需 AI 食材替代建议、用户采纳与种子入库。
+  验收（2026-12-20 产品调整）：替代规则种子初始为空；菜谱缺少必需食材时可按需调用 LLM 基于当前库存生成替代建议；建议经 Schema 校验且只引用提供的库存食材 ID，未采纳不写库、不改变匹配状态；用户明确采纳后才写入经审核的 IngredientSubstitution 种子并立即用于后续匹配；测试覆盖建议过滤、降级、采纳和匹配更新。
+  实现（2026-12-19）：匹配服务已支持读取已审核替代关系并返回可替代项；未审核替代不参与判定，替代数量不换算、不扣减。2026-12-20：新增 `ingredient_substitutions.json`、`IngredientSubstitutionSeed`、引用/重复/审核元数据校验、幂等导入与移除规则清理，并接入 `python -m app.seed`。产品调整后：新增 DeepSeek 替代建议 Provider、`POST /api/v1/recipes/{recipe_id}/substitution-suggestions` 和 `POST /api/v1/ingredients/substitutions`；菜谱详情可按需让模型基于当前库存候选给出建议，只有用户采纳才写入已审核规则和确认种子并立即参与匹配；种子初始为空 `[]`。
 - [x] T031 实现 required/optional/seasoning 匹配规则。  
   验收：按 DOMAIN_RULES 判定每条食材需求和菜谱整体状态（ready/adaptable/missing_required/needs_confirmation）及优先级；可选食材缺失不阻断可制作；未知数量/单位不兼容/用量未知为需确认；测试覆盖所有状态。  
   实现（2026-12-19）：新增纯函数匹配引擎，覆盖定量/定性/未知用量、单位换算、未知库存、单位不兼容、必需/调味料/可选角色及四种整体状态优先级；未审核菜谱的定量需求按需确认处理，并保留明确缺失必需食材的判定。

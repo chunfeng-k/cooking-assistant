@@ -35,6 +35,7 @@ docker compose exec backend python -m app.seed
 - 只有人工审核通过的规则才能设置 `is_reviewed: true`，且必须同时填写 `reviewed_by`、带时区的 `reviewed_at` 和 `source_reference`。
 - 未审核规则可以保留为草稿，但不能填写审核人/审核时间，导入后也不会参与匹配。
 - V1 替代关系只做提示，不自动换算数量、不扣减库存，也不保证适用于所有菜品；`note` 应写清适用限制。
+- 种子初始为空 `[]`。用户可以在菜谱详情中让模型按当前库存生成替代建议；只有点击“采纳并加入种子库”后，确认接口才把该规则写入本文件（`reviewed_by` 记为匿名会话用户，`source_reference` 为“用户采纳 AI 替代建议”，`reviewed_at` 为实际采纳时间）。未采纳的模型建议不会写入。
 
 ## 人工审核要求
 

@@ -55,6 +55,16 @@ export function createTestApi(overrides: Partial<CookingApi> = {}): CookingApi {
     matchRecipe: vi.fn(async () => {
       throw new Error('matchRecipe is not configured in this test')
     }),
+    suggestIngredientSubstitutions: vi.fn(async (_token, recipeId) => ({
+      recipe_id: recipeId,
+      recipe_name: '测试菜谱',
+      suggestions: [],
+      degraded: false,
+      message: null,
+    })),
+    adoptIngredientSubstitution: vi.fn(async () => {
+      throw new Error('adoptIngredientSubstitution is not configured in this test')
+    }),
     discoverRecipes: vi.fn(async () => ({ candidates: [], degraded: false, message: null })),
     getRecipe: vi.fn(async () => {
       throw new Error('getRecipe is not configured in this test')
