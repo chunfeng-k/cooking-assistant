@@ -167,8 +167,9 @@ Milestone 5 退出条件：至少一种视频链路可用或按 ADR 完成回退
 - [x] T061 实现 Tool Adapter，复用现有 Service。  
   验收：工具对用户数据只读；有工具白名单和参数 Schema；`parse_ingredients` 不写库；不提供库存/采购清单写工具；不复制业务逻辑。  
   实现（2026-12-20）：新增 `CookingToolRegistry`，提供 parse_ingredients、get_inventory、discover_recipes、recommend_recipes、get_recipe_details、calculate_missing_ingredients、search_cooking_videos 七个只读适配器；用户来自当前会话，工具参数不接受 user_id；所有参数都经过 Pydantic Schema 校验，不提供任何库存或采购清单写工具。发现工具复用 RecipeDiscoveryService 并只可能保存共享 draft 菜谱，不修改用户数据；同时抽出 RecipeDetailService 与发现/视频运行时构造器，供 HTTP 与 Agent 共用。
-- [ ] T062 实现单 Agent Tool Loop。  
-  验收：使用 DeepSeek 工具调用与轻量循环（不引入 LangChain/LangGraph）；白名单、最大步数、超时、参数校验和一个错误降级齐全；外部内容不能改变指令；LLM 不可用时明确失败；Mock LLM 测试覆盖。
+- [x] T062 实现单 Agent Tool Loop。  
+  验收：使用 DeepSeek 工具调用与轻量循环（不引入 LangChain/LangGraph）；白名单、最大步数、超时、参数校验和一个错误降级齐全；外部内容不能改变指令；LLM 不可用时明确失败；Mock LLM 测试覆盖。  
+  实现（2026-12-20）：新增 `CookingAgent` 轻量循环，使用 DeepSeek 原生 tool calling 和 `final_answer` 终止工具；工具白名单由 `CookingToolRegistry` 强制，参数经 Pydantic Schema 校验，循环受 `AGENT_MAX_STEPS` 和 `AGENT_MAX_HISTORY_MESSAGES` 限制。LLM 超时/错误转为 `AgentUnavailableError`；工具失败、参数错误、无效 final_answer 会记录降级并继续，超步数返回降级答复。工具结果中的外部内容按不可信内容包装，sources 仅由工具结果生成，外部候选动作不允许伪造 verified；Mock LLM 测试覆盖直接答复、工具调用、失败降级、步数限制、历史限制与动作清理。
 - [ ] T079 实现 Agent API。  
   验收：`POST /agent/messages` 符合契约；Bearer 鉴权；仅接受 user/assistant 历史和长度限制；服务端不存对话；返回 reply/actions/sources/degraded；动作须经前端确认后调用普通 API；限流和错误处理正确。
 - [ ] T080 实现匿名会话初始化和前端助手入口/面板。  
