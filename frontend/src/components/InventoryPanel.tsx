@@ -65,6 +65,7 @@ interface InventoryPanelProps {
   api: CookingApi
   token: string
   onUnauthorized: () => void
+  refreshKey?: number
 }
 
 function createDrafts(items: IngredientParseItem[]): DraftItem[] {
@@ -148,7 +149,12 @@ function buildSaveItems(drafts: DraftItem[]): {
   return { items, error: null }
 }
 
-export function InventoryPanel({ api, token, onUnauthorized }: InventoryPanelProps) {
+export function InventoryPanel({
+  api,
+  token,
+  onUnauthorized,
+  refreshKey = 0,
+}: InventoryPanelProps) {
   const [inventory, setInventory] = useState<InventoryItem[]>([])
   const [inventoryLoaded, setInventoryLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -214,7 +220,7 @@ export function InventoryPanel({ api, token, onUnauthorized }: InventoryPanelPro
     return () => {
       active = false
     }
-  }, [fetchInventory, onUnauthorized])
+  }, [fetchInventory, onUnauthorized, refreshKey])
 
   function handleActionError(caughtError: unknown) {
     if (isUnauthorized(caughtError)) {

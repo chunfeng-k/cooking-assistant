@@ -49,6 +49,8 @@ Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /
 
 菜谱发现链路已完成：`POST /api/v1/recipes/discover` 优先返回 curated 菜谱，无结果时按 `llm_generated → web_retrieved` 回退；网页候选通过 DeepSeek Search 获取真实来源 URL/标题并用 LLM 提取正文，未知配料以 `pending_ingredients` 标记且不自动创建食材、不保存为 Recipe；外部候选只保存为 `draft`。同时新增 `GET /api/v1/recipes/{recipe_id}` 详情接口，已发现候选可继续用于匹配和采购清单。
 
+V1 单 Agent 后端与助手面板已接入（T060–T062/T079/T080）：`POST /api/v1/agent/messages` 使用 DeepSeek 原生 tool calling 和轻量 Tool Loop，只提供库存查询、食材解析、菜谱发现/推荐/详情/匹配、视频搜索等只读工具，不保存服务端对话。Agent 返回 `reply / actions / sources / degraded`；工具失败和无效结构化输出会降级，外部候选不会被标为已验证。前端“助手”标签页将最近 20 条消息保存在浏览器本地，并对库存保存等写入提供用户确认入口。
+
 前端现在可以直接使用已有后端能力：
 
 - 自动创建并复用匿名会话，令牌保存在浏览器本地；会话失效时明确提示并支持重新建立，重置会话需要确认并会删除当前库存。
@@ -57,7 +59,8 @@ Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /
 - 发现：展示来源类型、审核状态、真实来源 URL/标题、警告和未匹配配料；外部候选不显示为已验证。
 - 详情与采购清单：详情弹窗同时加载当前库存匹配；从推荐或发现选择菜谱后可确认份数创建采购清单、查看快照、勾选购买状态和可选建议，勾选不会修改库存。
 - 视频搜索：展示 Provider 返回的 Bilibili 视频标题、平台、链接和可用元数据，明确区分具体视频与官方搜索页回退。
-- 已实现 T063、T064、T065 和 T066；T080 的匿名会话初始化部分已完成，助手面板尚未接入。
+- 助手：自然语言提问，本地保存最近 20 条对话并支持清空；展示回复、来源、警告和 UI 动作建议；库存保存建议需要用户点击确认后调用普通 API，采购清单建议进入采购清单页确认份数。
+- 已实现 T063、T064、T065、T066 和 T080。
 
 ## 快速启动
 
@@ -117,6 +120,7 @@ docker compose exec backend python -m app.seed
 │   │   └── recipes.json
 │   ├── app/
 │   │   ├── api/
+│   │   │   ├── agent.py
 │   │   │   ├── deps.py
 │   │   │   ├── errors.py
 │   │   │   ├── ingredients.py
@@ -126,6 +130,10 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── sessions.py
 │   │   │   ├── shopping_lists.py
 │   │   │   └── videos.py
+│   │   ├── agents/
+│   │   │   ├── __init__.py
+│   │   │   ├── prompt.py
+│   │   │   └── tool_loop.py
 │   │   ├── core/
 │   │   │   ├── config.py
 │   │   │   ├── database.py
@@ -155,6 +163,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── recipe_web.py
 │   │   │   └── video.py
 │   │   ├── schemas/
+│   │   │   ├── agent.py
 │   │   │   ├── health.py
 │   │   │   ├── ingredient.py
 │   │   │   ├── llm.py
@@ -174,18 +183,29 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── ingredient_search.py
 │   │   │   ├── inventory.py
 │   │   │   ├── recipe_candidate_validation.py
+│   │   │   ├── recipe_detail.py
 │   │   │   ├── recipe_discovery.py
+│   │   │   ├── recipe_discovery_runtime.py
 │   │   │   ├── recipe_matching.py
 │   │   │   ├── shopping_list.py
 │   │   │   ├── shopping_list_planning.py
 │   │   │   ├── sessions.py
 │   │   │   ├── units.py
-│   │   │   └── video_search.py
+│   │   │   ├── video_search.py
+│   │   │   └── video_search_runtime.py
+│   │   ├── tools/
+│   │   │   ├── __init__.py
+│   │   │   ├── base.py
+│   │   │   └── cooking.py
 │   │   ├── seed.py
 │   │   ├── main.py
 │   │   └── __init__.py
 │   ├── tests/
 │   │   ├── conftest.py
+│   │   ├── test_agent_api.py
+│   │   ├── test_agent_loop.py
+│   │   ├── test_agent_schemas.py
+│   │   ├── test_agent_tools.py
 │   │   ├── test_deepseek_llm.py
 │   │   ├── test_deepseek_search.py
 │   │   ├── test_external_http.py
@@ -221,6 +241,9 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── client.test.ts
 │   │   │   └── client.ts
 │   │   ├── components/
+│   │   │   ├── AgentActionCards.tsx
+│   │   │   ├── AgentPanel.test.tsx
+│   │   │   ├── AgentPanel.tsx
 │   │   │   ├── DiscoveryPanel.test.tsx
 │   │   │   ├── DiscoveryPanel.tsx
 │   │   │   ├── InventoryPanel.test.tsx

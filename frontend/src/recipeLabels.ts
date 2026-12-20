@@ -26,6 +26,16 @@ export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   web_retrieved: '网页检索',
 }
 
+export const AGENT_SOURCE_LABELS: Record<string, string> = {
+  ...SOURCE_TYPE_LABELS,
+  bilibili: 'Bilibili 视频',
+  bilibili_search_page: 'Bilibili 搜索页',
+}
+
+export function agentSourceLabel(sourceType: string): string {
+  return AGENT_SOURCE_LABELS[sourceType] ?? sourceType
+}
+
 export const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, string> = {
   draft: '草稿',
   reviewed: '已审核',

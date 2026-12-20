@@ -122,6 +122,10 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: '创建采购清单' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: '我的采购清单' })).toBeInTheDocument()
     await waitFor(() => expect(listShoppingLists).toHaveBeenCalledWith('existing-token'))
+
+    fireEvent.click(screen.getByRole('tab', { name: '助手' }))
+    expect(await screen.findByRole('heading', { name: '助手' })).toBeInTheDocument()
+    expect(screen.getByLabelText('向助手提问')).toBeInTheDocument()
   })
 
   it('moves a selected recommendation into the shopping-list creation flow', async () => {

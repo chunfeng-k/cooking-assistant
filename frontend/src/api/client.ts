@@ -259,6 +259,83 @@ export interface ShoppingListListResponse {
   items: ShoppingListSummary[]
 }
 
+export type AgentMessageRole = 'user' | 'assistant'
+
+export interface AgentMessage {
+  role: AgentMessageRole
+  content: string
+}
+
+export interface AgentSource {
+  source_type: string
+  title: string | null
+  url: string | null
+  retrieved_at: string | null
+  warning: string | null
+  verification_status: VerificationStatus | null
+}
+
+export interface AgentRecipeCandidateSummary {
+  id: string | null
+  name: string
+  source_type: SourceType
+  verification_status: VerificationStatus
+  warning: string | null
+}
+
+export interface ProposeInventorySaveAction {
+  type: 'propose_inventory_save'
+  payload: IngredientParseResult
+}
+
+export interface ShowRecipeCandidatesAction {
+  type: 'show_recipe_candidates'
+  payload: {
+    candidates: AgentRecipeCandidateSummary[]
+  }
+}
+
+export interface ShowRecipeMatchAction {
+  type: 'show_recipe_match'
+  payload: {
+    recipe_id: string
+    name: string | null
+    match_status: RecipeMatchStatus | null
+    explanation: string | null
+  }
+}
+
+export interface ProposeShoppingListAction {
+  type: 'propose_shopping_list'
+  payload: {
+    recipe_id: string
+    servings: number
+    recipe_name: string | null
+  }
+}
+
+export interface ShowVideoSearchAction {
+  type: 'show_video_search'
+  payload: {
+    q: string | null
+    recipe_id: string | null
+  }
+}
+
+export type AgentAction =
+  | ProposeInventorySaveAction
+  | ShowRecipeCandidatesAction
+  | ShowRecipeMatchAction
+  | ProposeShoppingListAction
+  | ShowVideoSearchAction
+
+export interface AgentResponse {
+  reply: string
+  actions: AgentAction[]
+  sources: AgentSource[]
+  degraded: boolean
+}
+
 export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 export class ApiRequestError extends Error {
@@ -313,6 +390,7 @@ export interface CookingApi {
     itemId: string,
     purchased: boolean,
   ): Promise<ShoppingListItem>
+  askAgent(token: string, messages: AgentMessage[]): Promise<AgentResponse>
 }
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
@@ -458,6 +536,14 @@ export class HttpCookingApi implements CookingApi {
         body: { purchased },
       },
     )
+  }
+
+  askAgent(token: string, messages: AgentMessage[]): Promise<AgentResponse> {
+    return this.request<AgentResponse>('/agent/messages', {
+      method: 'POST',
+      token,
+      body: { messages },
+    })
   }
 
   private resolveFetcher(): FetchLike {

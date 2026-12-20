@@ -282,6 +282,28 @@ describe('HttpCookingApi', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ purchased: true })
   })
 
+  it('posts client-owned history to the agent endpoint', async () => {
+    const fetchMock = vi.fn<FetchLike>(async () =>
+      jsonResponse({ reply: '你好', actions: [], sources: [], degraded: false }),
+    )
+    const api = new HttpCookingApi('http://api.test', fetchMock)
+
+    const response = await api.askAgent('session-token', [
+      { role: 'user', content: '我有什么食材？' },
+    ])
+
+    expect(response.reply).toBe('你好')
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/v1/agent/messages')
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
+      Authorization: 'Bearer session-token',
+      'Content-Type': 'application/json',
+    })
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      messages: [{ role: 'user', content: '我有什么食材？' }],
+    })
+  })
+
   it('converts network failures into a clear ApiRequestError', async () => {
     const fetchMock = vi.fn<FetchLike>(async () => {
       throw new TypeError('Failed to fetch')

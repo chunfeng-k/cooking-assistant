@@ -66,6 +66,12 @@ export function createTestApi(overrides: Partial<CookingApi> = {}): CookingApi {
     updateShoppingListItem: vi.fn(async () => {
       throw new Error('updateShoppingListItem is not configured in this test')
     }),
+    askAgent: vi.fn(async () => ({
+      reply: '目前还没有可以执行的操作。',
+      actions: [],
+      sources: [],
+      degraded: false,
+    })),
     ...overrides,
   }
 }

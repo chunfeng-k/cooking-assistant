@@ -2,17 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cookingApi, getErrorMessage, isUnauthorized } from './api/client'
 import type { CookingApi, SessionResponse } from './api/client'
+import { AgentPanel } from './components/AgentPanel'
 import { DiscoveryPanel } from './components/DiscoveryPanel'
 import { InventoryPanel } from './components/InventoryPanel'
 import { RecommendationPanel } from './components/RecommendationPanel'
 import { ShoppingListPanel } from './components/ShoppingListPanel'
 import type { ShoppingTarget } from './components/ShoppingListPanel'
 import { VideoSearchPanel } from './components/VideoSearchPanel'
-import { SESSION_TOKEN_STORAGE_KEY } from './config'
+import { AGENT_HISTORY_STORAGE_KEY, SESSION_TOKEN_STORAGE_KEY } from './config'
 import './App.css'
 
 type SessionStatus = 'connecting' | 'ready' | 'error' | 'expired'
-type Tab = 'inventory' | 'recommend' | 'discover' | 'shopping' | 'video'
+type Tab = 'inventory' | 'recommend' | 'discover' | 'shopping' | 'video' | 'assistant'
 type SessionTokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 interface AppProps {
@@ -30,6 +31,7 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
   const [sessionError, setSessionError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>('inventory')
   const [shoppingTarget, setShoppingTarget] = useState<ShoppingTarget | null>(null)
+  const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
   const creatingSessionRef = useRef<Promise<SessionResponse> | null>(null)
@@ -74,14 +76,26 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
     setSessionError('匿名会话已失效。原有库存和采购数据无法恢复，请重新建立会话。')
     setConfirmReset(false)
     setShoppingTarget(null)
+    storage.removeItem(AGENT_HISTORY_STORAGE_KEY)
   }, [storage])
 
-  const handleShopRecipe = useCallback((recipeId: string, recipeName: string) => {
-    if (!recipeId) {
-      return
-    }
-    setShoppingTarget({ id: recipeId, name: recipeName })
-    setActiveTab('shopping')
+  const handleShopRecipe = useCallback(
+    (recipeId: string, recipeName: string, servings?: number) => {
+      if (!recipeId) {
+        return
+      }
+      setShoppingTarget(
+        servings === undefined
+          ? { id: recipeId, name: recipeName }
+          : { id: recipeId, name: recipeName, servings },
+      )
+      setActiveTab('shopping')
+    },
+    [],
+  )
+
+  const handleInventorySaved = useCallback(() => {
+    setInventoryRefreshKey((current) => current + 1)
   }, [])
 
   function beginNewSession() {
@@ -118,6 +132,7 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
     setToken(null)
     setActiveTab('inventory')
     setShoppingTarget(null)
+    storage.removeItem(AGENT_HISTORY_STORAGE_KEY)
     setConfirmReset(false)
     setSessionStatus('connecting')
     setResetting(false)
@@ -139,8 +154,8 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
           <p className="eyebrow">匿名模式 · 结构化操作优先</p>
           <h1>Cooking Assistant</h1>
           <p className="lede">
-            管理现有食材，查看菜谱推荐与可确认的来源候选，生成采购清单，并搜索 Bilibili
-            视频；外部来源会明确展示审核状态与降级信息。
+            管理现有食材，查看菜谱推荐与可确认的来源候选，生成采购清单，搜索 Bilibili
+            视频，或直接向只读助手提问；外部来源会明确展示审核状态与降级信息。
           </p>
         </div>
 
@@ -285,6 +300,17 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
             >
               视频搜索
             </button>
+            <button
+              type="button"
+              role="tab"
+              id="assistant-tab"
+              aria-selected={activeTab === 'assistant'}
+              aria-controls="assistant-panel"
+              className={`nav-tab ${activeTab === 'assistant' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('assistant')}
+            >
+              助手
+            </button>
           </nav>
 
           <main>
@@ -294,7 +320,12 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
               aria-labelledby="inventory-tab"
               hidden={activeTab !== 'inventory'}
             >
-              <InventoryPanel api={api} token={token} onUnauthorized={handleUnauthorized} />
+              <InventoryPanel
+                api={api}
+                token={token}
+                onUnauthorized={handleUnauthorized}
+                refreshKey={inventoryRefreshKey}
+              />
             </div>
             <div
               id="recommend-panel"
@@ -350,13 +381,30 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
             >
               <VideoSearchPanel api={api} token={token} onUnauthorized={handleUnauthorized} />
             </div>
+            <div
+              id="assistant-panel"
+              role="tabpanel"
+              aria-labelledby="assistant-tab"
+              hidden={activeTab !== 'assistant'}
+            >
+              {activeTab === 'assistant' && (
+                <AgentPanel
+                  api={api}
+                  token={token}
+                  onUnauthorized={handleUnauthorized}
+                  onShopRecipe={handleShopRecipe}
+                  onInventorySaved={handleInventorySaved}
+                  storage={storage}
+                />
+              )}
+            </div>
           </main>
         </>
       )}
 
       <footer>
         <p>
-          匿名令牌仅保存在此浏览器，清除浏览器数据后将无法恢复原库存、采购清单和已保存的候选菜谱。
+          匿名令牌和助手对话仅保存在此浏览器，清除浏览器数据后将无法恢复原库存、采购清单、已保存的候选菜谱和本地对话。
         </p>
       </footer>
     </div>

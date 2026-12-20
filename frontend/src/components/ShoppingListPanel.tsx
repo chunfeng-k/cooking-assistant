@@ -18,6 +18,7 @@ import {
 export interface ShoppingTarget {
   id: string
   name: string
+  servings?: number
 }
 
 interface ShoppingListPanelProps {
@@ -46,7 +47,7 @@ export function ShoppingListPanel({
   const [listsLoading, setListsLoading] = useState(true)
   const [listsError, setListsError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [servings, setServings] = useState('2')
+  const [servings, setServings] = useState(() => String(target?.servings ?? 2))
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [createNotice, setCreateNotice] = useState<string | null>(null)

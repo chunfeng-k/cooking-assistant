@@ -80,13 +80,13 @@ describe('ShoppingListPanel', () => {
         api={api}
         token="token"
         onUnauthorized={vi.fn()}
-        target={{ id: 'recipe-1', name: '番茄炒蛋' }}
+        target={{ id: 'recipe-1', name: '番茄炒蛋', servings: 4 }}
         onClearTarget={onClearTarget}
       />,
     )
 
     expect(screen.getByText(/已选择菜谱：/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('制作份数'), { target: { value: '4' } })
+    expect(screen.getByLabelText('制作份数')).toHaveValue(4)
     fireEvent.click(screen.getByRole('button', { name: '创建采购清单' }))
 
     await waitFor(() => {

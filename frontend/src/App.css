@@ -1048,6 +1048,172 @@ a:focus-visible {
   line-height: 1.7;
 }
 
+.agent-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #eadfd3;
+}
+
+.agent-empty {
+  margin-top: 18px;
+}
+
+.agent-empty .empty-state {
+  margin-top: 0;
+}
+
+.quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chat-history {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.chat-message {
+  padding: 14px 16px;
+  border: 1px solid #eadfd3;
+  border-radius: 16px;
+  background: #fffaf4;
+}
+
+.chat-message--user {
+  margin-left: clamp(0px, 12%, 120px);
+  border-color: #f0c9a8;
+  background: #fff4e8;
+}
+
+.chat-message--assistant {
+  margin-right: clamp(0px, 8%, 80px);
+  background: #fffdf9;
+}
+
+.chat-role {
+  margin: 0 0 6px;
+  color: #9a3412;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.chat-content {
+  margin: 0;
+  color: #2f2117;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-message .alert {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+.agent-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.agent-action-card {
+  padding: 14px;
+  border: 1px solid #eadfd3;
+  border-radius: 12px;
+  background: #fffaf4;
+}
+
+.agent-action-card h4 {
+  margin: 0 0 8px;
+  color: #2f2117;
+  font-size: 0.95rem;
+}
+
+.agent-action-card p {
+  margin: 6px 0;
+}
+
+.agent-action-card .alert {
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+
+.agent-action-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-action-list > li {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid #eadfd3;
+}
+
+.agent-action-list > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.agent-action-list .helper-text {
+  margin: 0;
+}
+
+.agent-candidate-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-sources {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #eadfd3;
+  border-radius: 12px;
+  background: #f8f1e8;
+}
+
+.agent-sources h4 {
+  margin: 0 0 8px;
+  color: #4b3a2c;
+  font-size: 0.9rem;
+}
+
+.agent-sources ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-sources li {
+  display: grid;
+  gap: 4px;
+}
+
+.agent-source-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.agent-source-url {
+  color: #9a3412;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
 footer {
   padding-top: 32px;
   color: #7b8794;
