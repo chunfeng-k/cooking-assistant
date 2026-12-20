@@ -9,10 +9,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.models.enums import SourceType, VerificationStatus
 from app.models.user import User
-from app.providers.ingredient_parse_llm import build_ingredient_parse_fallback
 from app.schemas.agent import AgentSource
 from app.schemas.inventory import format_quantity
 from app.schemas.llm import LLMToolDefinition
@@ -20,7 +18,7 @@ from app.schemas.recipe import RecipeDetailResponse
 from app.schemas.recipe_discovery import RecipeCandidate, RecipeDiscoveryQuery
 from app.schemas.recipe_match import RecipeMatchPreferences, RecipeRecommendationRequest
 from app.schemas.video import VideoResultKind, VideoSearchResponse
-from app.services.ingredient_parsing import IngredientParseService
+from app.services.ingredient_parse_runtime import build_ingredient_parse_service
 from app.services.inventory import InventoryService
 from app.services.recipe_detail import RecipeDetailService
 from app.services.recipe_discovery import RecipeDiscoveryService
@@ -175,10 +173,7 @@ class CookingToolRegistry:
 
     def _handle_parse_ingredients(self, raw: BaseModel) -> ToolExecutionResult:
         args = cast(ParseIngredientsArgs, raw)
-        result = IngredientParseService(
-            self._session,
-            fallback=build_ingredient_parse_fallback(get_settings()),
-        ).parse(args.text)
+        result = build_ingredient_parse_service(self._session).parse(args.text)
         return ToolExecutionResult(content=result.model_dump(mode="json"))
 
     def _handle_get_inventory(self, raw: BaseModel) -> ToolExecutionResult:

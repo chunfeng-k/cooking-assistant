@@ -75,7 +75,7 @@ Agent 不负责：
 
 ## 5. 主要 Tool（V1）
 
-- `parse_ingredients`：把文本解析成候选食材结构；只读，不保存库存。
+- `parse_ingredients`：把文本解析成候选食材结构，可按需返回待确认的新食材检索建议；只读，不保存库存或创建食材。
 - `get_inventory`：读取当前匿名用户的库存摘要。
 - `discover_recipes`：调用 `RecipeDiscoveryService`，返回带来源和审核状态的菜谱候选。
 - `recommend_recipes`：调用推荐 Service。
@@ -83,7 +83,7 @@ Agent 不负责：
 - `calculate_missing_ingredients`：调用确定性匹配 Service。
 - `search_cooking_videos`：调用 Video Provider 编排。
 
-V1 不提供 `save_inventory`、`create_shopping_list` 等 Agent 写工具。用户确认后由前端调用对应 REST API。
+V1 不提供 `save_inventory`、`create_shopping_list` 等 Agent 写工具。用户确认后由前端调用对应 REST API；新食材建议也必须由用户确认后调用 `POST /api/v1/ingredients/confirm`，该普通 REST API 同时创建标准食材/别名、保存库存并追加确认种子库。
 
 ## 6. 菜谱发现架构（V1 正式采用）
 

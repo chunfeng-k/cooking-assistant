@@ -448,6 +448,35 @@ a:focus-visible {
   margin-top: 14px;
 }
 
+.proposal-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px dashed #d97706;
+  border-radius: 12px;
+  background: #fffbeb;
+}
+
+.proposal-card .alert {
+  margin: 0;
+}
+
+.proposal-card .button {
+  justify-self: start;
+}
+
+.proposal-sources {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}
+
+.proposal-sources a {
+  color: #9a3412;
+  overflow-wrap: anywhere;
+}
+
 .draft-footer {
   display: flex;
   flex-wrap: wrap;

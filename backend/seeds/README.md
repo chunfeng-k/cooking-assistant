@@ -2,7 +2,8 @@
 
 ## 文件
 
-- `ingredients.json`：62 个标准食材、分类、默认单位和 68 个别名。
+- `ingredients.json`：62 个标准食材、分类、默认单位和 70 个别名。
+- `confirmed_ingredients.json`：用户在结构化界面明确确认后新增的标准食材；初始为空数组 `[]`，由确认 API 在创建食材/别名并保存库存时原子追加，导入种子时会与 `ingredients.json` 一并加载。
 - `recipes.json`：20 道已审核菜谱及其食材角色、用量和份数。
 
 ## 导入

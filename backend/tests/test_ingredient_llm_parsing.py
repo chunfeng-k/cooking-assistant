@@ -7,8 +7,10 @@ from app.core.untrusted import UNTRUSTED_CONTENT_NOTICE
 from app.models.enums import QuantityStatus, Unit
 from app.providers.deepseek_llm import DeepSeekLLMError
 from app.providers.ingredient_parse_llm import DeepSeekIngredientParseFallback
+from app.repositories import IngredientRepository
 from app.schemas.ingredient_llm_parse import LLMParsedIngredient, LLMParsedIngredients
 from app.schemas.ingredient_parse import IngredientParseItem, IngredientParseStatus
+from app.schemas.ingredient_proposal import IngredientProposal
 from app.schemas.seeds import IngredientSeed
 from app.seed import seed_ingredients
 from app.services.aliases import normalize_alias
@@ -52,6 +54,16 @@ class FakeFallback:
     def parse_segment(self, segment: str, lexicon) -> list[IngredientParseItem] | None:
         self.calls.append(segment)
         return self.items
+
+
+class FakeResearcher:
+    def __init__(self, proposal: IngredientProposal | None) -> None:
+        self.proposal = proposal
+        self.calls: list[str] = []
+
+    def research(self, name: str, lexicon) -> IngredientProposal | None:
+        self.calls.append(name)
+        return self.proposal
 
 
 def _lexicon() -> tuple[IngredientLexicon, dict[str, IngredientLexiconEntry]]:
@@ -197,3 +209,38 @@ def test_parse_service_keeps_deterministic_item_when_fallback_returns_nothing(
     assert result.needs_review is True
     assert result.message == "部分食材需要确认"
     assert result.items[1].status is IngredientParseStatus.UNRECOGNIZED
+
+
+def test_parse_service_attaches_research_proposal_without_creating_ingredient(
+    db_session: Session,
+) -> None:
+    seed_ingredients(
+        db_session,
+        [
+            IngredientSeed(
+                canonical_name="测试盐",
+                category="测试",
+                default_unit=Unit.GRAM,
+                aliases=[],
+            )
+        ],
+    )
+    proposal = IngredientProposal(
+        canonical_name="腊肉",
+        category="腌腊肉制品",
+        default_unit=Unit.GRAM,
+        aliases=["腊猪肉"],
+        confidence=0.95,
+        verification="web_search",
+    )
+    researcher = FakeResearcher(proposal)
+
+    result = IngredientParseService(db_session, researcher=researcher).parse("测试盐2克、腊肉")
+
+    assert researcher.calls == ["腊肉"]
+    assert result.items[1].status is IngredientParseStatus.UNRECOGNIZED
+    assert result.items[1].proposed_new_ingredient == proposal
+    assert result.items[1].ingredient_id is None
+    assert result.needs_review is True
+    assert "发现新食材候选" in (result.message or "")
+    assert IngredientRepository(db_session).get_by_canonical_name("腊肉") is None

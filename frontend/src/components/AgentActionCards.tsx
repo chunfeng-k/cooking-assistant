@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { getErrorMessage, isUnauthorized } from '../api/client'
 import type {
   AgentAction,
+  ConfirmNewIngredientRequest,
   CookingApi,
   IngredientParseItem,
   IngredientParseResult,
@@ -40,40 +41,105 @@ const PARSE_STATUS_LABELS = {
 
 const QUANTITY_PATTERN = /^\d+(?:\.\d+)?$/
 
-function buildInventoryInputs(result: IngredientParseResult): {
-  items: InventoryItemInput[]
+interface InventoryActionPlan {
+  inventoryItems: InventoryItemInput[]
+  newIngredients: ConfirmNewIngredientRequest[]
   error: string | null
-} {
+  totalCount: number
+}
+
+function buildInventoryPlan(result: IngredientParseResult): InventoryActionPlan {
   if (result.items.length === 0) {
-    return { items: [], error: '没有可以保存的食材。' }
+    return {
+      inventoryItems: [],
+      newIngredients: [],
+      error: '没有可以保存的食材。',
+      totalCount: 0,
+    }
   }
   const seen = new Set<string>()
-  const items: InventoryItemInput[] = []
+  const seenNewNames = new Set<string>()
+  const inventoryItems: InventoryItemInput[] = []
+  const newIngredients: ConfirmNewIngredientRequest[] = []
   for (const item of result.items) {
+    if (item.status === 'recognized' && item.ingredient_id) {
+      if (seen.has(item.ingredient_id)) {
+        return {
+          inventoryItems: [],
+          newIngredients: [],
+          error: '候选中包含重复的标准食材，请到库存页面确认。',
+          totalCount: 0,
+        }
+      }
+      seen.add(item.ingredient_id)
+      if (item.quantity_status === 'known') {
+        if (!item.unit || !item.quantity || !QUANTITY_PATTERN.test(item.quantity)) {
+          return {
+            inventoryItems: [],
+            newIngredients: [],
+            error: '候选中存在数量或单位不完整的食材，请到库存页面确认。',
+            totalCount: 0,
+          }
+        }
+      }
+      inventoryItems.push({
+        ingredient_id: item.ingredient_id,
+        quantity: item.quantity_status === 'known' ? item.quantity : null,
+        unit: item.quantity_status === 'known' ? item.unit : null,
+        quantity_status: item.quantity_status,
+        expiry_date: null,
+      })
+      continue
+    }
+    const proposal = item.proposed_new_ingredient
+    if (proposal) {
+      if (seenNewNames.has(proposal.canonical_name)) {
+        return {
+          inventoryItems: [],
+          newIngredients: [],
+          error: '候选中包含重复的新食材，请到库存页面确认。',
+          totalCount: 0,
+        }
+      }
+      seenNewNames.add(proposal.canonical_name)
+      if (
+        item.quantity_status === 'known' &&
+        (!item.unit || !item.quantity || !QUANTITY_PATTERN.test(item.quantity))
+      ) {
+        return {
+          inventoryItems: [],
+          newIngredients: [],
+          error: '候选中存在数量或单位不完整的新食材，请到库存页面确认。',
+          totalCount: 0,
+        }
+      }
+      newIngredients.push({
+        canonical_name: proposal.canonical_name,
+        category: proposal.category,
+        default_unit: proposal.default_unit,
+        aliases: proposal.aliases,
+        quantity: item.quantity_status === 'known' ? item.quantity : null,
+        unit: item.unit,
+        quantity_status: item.quantity_status,
+        expiry_date: null,
+      })
+      continue
+    }
     if (item.status !== 'recognized' || !item.ingredient_id) {
       return {
-        items: [],
+        inventoryItems: [],
+        newIngredients: [],
         error: '候选中包含待确认或无法识别的食材，请到库存页面逐项确认后再保存。',
+        totalCount: 0,
       }
     }
-    if (seen.has(item.ingredient_id)) {
-      return { items: [], error: '候选中包含重复的标准食材，请到库存页面确认。' }
-    }
-    seen.add(item.ingredient_id)
-    if (item.quantity_status === 'known') {
-      if (!item.unit || !item.quantity || !QUANTITY_PATTERN.test(item.quantity)) {
-        return { items: [], error: '候选中存在数量或单位不完整的食材，请到库存页面确认。' }
-      }
-    }
-    items.push({
-      ingredient_id: item.ingredient_id,
-      quantity: item.quantity_status === 'known' ? item.quantity : null,
-      unit: item.quantity_status === 'known' ? item.unit : null,
-      quantity_status: item.quantity_status,
-      expiry_date: null,
-    })
   }
-  return { items, error: null }
+  return {
+    inventoryItems,
+    newIngredients,
+    error: null,
+    totalCount: inventoryItems.length + newIngredients.length,
+  }
 }
 
 function formatParsedItem(item: IngredientParseItem): string {
@@ -97,19 +163,29 @@ function InventorySaveActionCard({
   onInventorySaved?: () => void
 }) {
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [savedCount, setSavedCount] = useState<number | null>(null)
+  const [savedNewCount, setSavedNewCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const { items, error: buildError } = buildInventoryInputs(action.payload)
+  const plan = buildInventoryPlan(action.payload)
 
   async function handleConfirm() {
-    if (buildError) {
+    if (plan.error) {
       return
     }
     setSaving(true)
     setError(null)
     try {
-      await api.saveInventoryItems(token, items)
-      setSaved(true)
+      let count = 0
+      if (plan.inventoryItems.length > 0) {
+        await api.saveInventoryItems(token, plan.inventoryItems)
+        count += plan.inventoryItems.length
+      }
+      for (const request of plan.newIngredients) {
+        await api.confirmNewIngredient(token, request)
+        count += 1
+      }
+      setSavedCount(count)
+      setSavedNewCount(plan.newIngredients.length)
       onInventorySaved?.()
     } catch (caughtError) {
       if (isUnauthorized(caughtError)) {
@@ -126,35 +202,57 @@ function InventorySaveActionCard({
     <section className="agent-action-card" aria-label="库存保存建议">
       <h4>库存保存建议</h4>
       <p className="helper-text">
-        助手只解析了这些项，不会自动写入。确认后会调用普通库存 API；保存会覆盖同食材的已有数量。
+        助手只解析了这些项，不会自动写入。确认后，已识别项调用普通库存
+        API；新食材会新建标准食材并保存到你的库存和确认种子库。保存会覆盖同食材的已有数量。
       </p>
       <ul className="agent-action-list">
-        {action.payload.items.map((item, index) => (
-          <li key={`${item.raw_text}-${index}`}>
-            <strong>{item.canonical_name ?? item.name}</strong>
-            <span className="badge badge--role">{PARSE_STATUS_LABELS[item.status]}</span>
-            <span className="helper-text">{formatParsedItem(item)}</span>
-          </li>
-        ))}
+        {action.payload.items.map((item, index) => {
+          const proposal = item.proposed_new_ingredient
+          return (
+            <li key={`${item.raw_text}-${index}`}>
+              <strong>{item.canonical_name ?? item.name}</strong>
+              <span className="badge badge--role">
+                {proposal ? '待确认新食材' : PARSE_STATUS_LABELS[item.status]}
+              </span>
+              <span className="helper-text">{formatParsedItem(item)}</span>
+              {proposal && (
+                <div className="helper-text">
+                  种子库暂无此食材。AI 检索建议新建「{proposal.canonical_name}」：类别{' '}
+                  {proposal.category ?? '未分类'}，默认单位 {proposal.default_unit ?? '未指定'}。
+                  {proposal.verification === 'web_search'
+                    ? `已联网检索 ${proposal.sources.length} 条来源。`
+                    : '未检索到外部来源，仅为模型建议。'}
+                  确认后同时加入标准食材库和你的库存。
+                </div>
+              )}
+            </li>
+          )
+        })}
       </ul>
-      {buildError && <p className="alert alert--warning">{buildError}</p>}
+      {plan.error && <p className="alert alert--warning">{plan.error}</p>}
       {error && (
         <p role="alert" className="alert alert--error">
           {error}
         </p>
       )}
-      {saved ? (
+      {savedCount !== null ? (
         <p role="status" className="alert alert--success">
-          已保存 {items.length} 项库存。
+          {savedNewCount > 0
+            ? `已保存 ${savedCount} 项库存，其中 ${savedNewCount} 项新食材已加入标准食材种子库。`
+            : `已保存 ${savedCount} 项库存。`}
         </p>
       ) : (
         <button
           type="button"
           className="button button--small"
           onClick={() => void handleConfirm()}
-          disabled={Boolean(buildError) || saving}
+          disabled={Boolean(plan.error) || saving}
         >
-          {saving ? '保存中…' : `确认保存 ${items.length} 项库存`}
+          {saving
+            ? '保存中…'
+            : plan.newIngredients.length > 0 && !plan.error
+              ? `确认保存 ${plan.totalCount} 项库存（含 ${plan.newIngredients.length} 项新食材）`
+              : `确认保存 ${plan.totalCount} 项库存`}
         </button>
       )}
     </section>

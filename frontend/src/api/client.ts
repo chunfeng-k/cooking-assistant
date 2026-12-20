@@ -30,6 +30,23 @@ export interface IngredientCandidate {
   canonical_name: string
 }
 
+export interface IngredientProposalSource {
+  title: string | null
+  url: string
+  retrieved_at: string | null
+}
+
+export interface IngredientProposal {
+  canonical_name: string
+  category: string | null
+  default_unit: Unit | null
+  aliases: string[]
+  reason: string | null
+  confidence: number
+  verification: 'web_search' | 'llm_only'
+  sources: IngredientProposalSource[]
+}
+
 export interface IngredientParseItem {
   raw_text: string
   ingredient_id: string | null
@@ -42,6 +59,7 @@ export interface IngredientParseItem {
   status: IngredientParseStatus
   candidates: IngredientCandidate[]
   confidence: number
+  proposed_new_ingredient?: IngredientProposal | null
 }
 
 export interface IngredientParseResult {
@@ -78,6 +96,25 @@ export interface InventoryUpdateRequest {
   unit: Unit | null
   quantity_status: QuantityStatus
   expiry_date: string | null
+}
+
+export interface ConfirmNewIngredientRequest {
+  canonical_name: string
+  category: string | null
+  default_unit: Unit | null
+  aliases: string[]
+  quantity: string | null
+  unit: Unit | null
+  quantity_status: QuantityStatus
+  expiry_date: string | null
+}
+
+export interface IngredientCreatedResponse {
+  ingredient_id: string
+  canonical_name: string
+  category: string | null
+  default_unit: Unit | null
+  aliases: string[]
 }
 
 export interface VideoSearchItem {
@@ -365,6 +402,10 @@ export interface CookingApi {
   createSession(): Promise<SessionResponse>
   deleteCurrentSession(token: string): Promise<void>
   parseIngredients(token: string, text: string): Promise<IngredientParseResult>
+  confirmNewIngredient(
+    token: string,
+    request: ConfirmNewIngredientRequest,
+  ): Promise<IngredientCreatedResponse>
   listInventory(token: string): Promise<InventoryResponse>
   saveInventoryItems(token: string, items: InventoryItemInput[]): Promise<InventoryResponse>
   updateInventoryItem(
@@ -423,6 +464,17 @@ export class HttpCookingApi implements CookingApi {
       method: 'POST',
       token,
       body: { text },
+    })
+  }
+
+  confirmNewIngredient(
+    token: string,
+    request: ConfirmNewIngredientRequest,
+  ): Promise<IngredientCreatedResponse> {
+    return this.request<IngredientCreatedResponse>('/ingredients/confirm', {
+      method: 'POST',
+      token,
+      body: request,
     })
   }
 

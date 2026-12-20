@@ -20,6 +20,8 @@
 
 `default_unit` 只允许标准单位 token（g、kg、ml、l、piece）。中文别名和“个/只/枚”等映射规则见 `DOMAIN_RULES.md`。
 
+用户确认的新食材同样使用 `Ingredient` / `IngredientAlias` 持久化；确认 API 会在同一事务中保存当前用户库存，并把该食材的标准名、类别、默认单位和别名追加到 `backend/seeds/confirmed_ingredients.json`。该确认种子文件与 `ingredients.json` 一并由种子导入加载；解析阶段产生的 `proposed_new_ingredient` 只是响应中的建议，不写入数据库。
+
 ## 2. IngredientAlias
 
 - id: UUID

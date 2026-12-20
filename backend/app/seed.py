@@ -21,6 +21,7 @@ from app.schemas.seeds import IngredientSeed, RecipeSeed
 from app.services.aliases import normalize_alias
 
 DEFAULT_SEEDS_DIR = Path(__file__).resolve().parent.parent / "seeds"
+CONFIRMED_INGREDIENTS_FILENAME = "confirmed_ingredients.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,15 @@ def load_ingredient_seeds(path: Path) -> list[IngredientSeed]:
     seeds = [IngredientSeed.model_validate(item) for item in raw]
     validate_ingredient_seeds(seeds)
     return seeds
+
+
+def load_confirmed_ingredient_seeds(path: Path | None = None) -> list[IngredientSeed]:
+    """Load user-confirmed ingredient additions persisted by the confirmation API."""
+
+    resolved = path or DEFAULT_SEEDS_DIR / CONFIRMED_INGREDIENTS_FILENAME
+    if not resolved.exists():
+        return []
+    return load_ingredient_seeds(resolved)
 
 
 def validate_recipe_seeds(seeds: Sequence[RecipeSeed]) -> None:
@@ -274,6 +284,8 @@ def main() -> None:
     """Seed the configured database from the checked-in catalogs."""
 
     ingredient_seeds = load_ingredient_seeds(DEFAULT_SEEDS_DIR / "ingredients.json")
+    ingredient_seeds.extend(load_confirmed_ingredient_seeds())
+    validate_ingredient_seeds(ingredient_seeds)
     recipe_seeds = load_recipe_seeds(DEFAULT_SEEDS_DIR / "recipes.json")
     validate_recipe_ingredients(recipe_seeds, ingredient_seeds)
 

@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.models.enums import QuantityStatus, Unit
+from app.schemas.ingredient_proposal import IngredientProposal
 
 
 class IngredientParseStatus(StrEnum):
@@ -37,6 +38,7 @@ class IngredientParseItem(BaseModel):
     status: IngredientParseStatus
     candidates: list[IngredientCandidate] = Field(default_factory=list)
     confidence: float = Field(ge=0, le=1)
+    proposed_new_ingredient: IngredientProposal | None = None
 
 
 class IngredientParseRequest(BaseModel):

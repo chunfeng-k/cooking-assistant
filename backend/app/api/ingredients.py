@@ -1,17 +1,40 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, SessionDep
-from app.core.config import get_settings
 from app.core.exceptions import ApiError
-from app.providers.ingredient_parse_llm import build_ingredient_parse_fallback
 from app.schemas.ingredient import IngredientSearchResponse
+from app.schemas.ingredient_creation import (
+    ConfirmNewIngredientRequest,
+    IngredientCreatedResponse,
+)
 from app.schemas.ingredient_parse import IngredientParseRequest, IngredientParseResult
-from app.services.ingredient_parsing import IngredientParseService
+from app.services.ingredient_creation import (
+    IngredientConflictError,
+    IngredientCreationService,
+)
+from app.services.ingredient_parse_runtime import build_ingredient_parse_service
 from app.services.ingredient_search import IngredientSearchService
+from app.services.ingredient_seed_store import (
+    ConfirmedIngredientSeedStore,
+    IngredientSeedStoreError,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["ingredients"])
+
+
+def get_confirmed_ingredient_seed_store() -> ConfirmedIngredientSeedStore:
+    """Build the runtime confirmed-ingredient seed store."""
+
+    return ConfirmedIngredientSeedStore()
+
+
+ConfirmedIngredientSeedStoreDep = Annotated[
+    ConfirmedIngredientSeedStore,
+    Depends(get_confirmed_ingredient_seed_store),
+]
 
 
 @router.get("/ingredients", response_model=IngredientSearchResponse)
@@ -40,7 +63,45 @@ def parse_ingredients(
 ) -> IngredientParseResult:
     """Parse ingredient text into candidates without writing inventory."""
 
-    return IngredientParseService(
-        session,
-        fallback=build_ingredient_parse_fallback(get_settings()),
-    ).parse(request.text)
+    return build_ingredient_parse_service(session).parse(request.text)
+
+
+@router.post(
+    "/ingredients/confirm",
+    response_model=IngredientCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def confirm_new_ingredient(
+    payload: ConfirmNewIngredientRequest,
+    current_user: CurrentUser,
+    session: SessionDep,
+    seed_store: ConfirmedIngredientSeedStoreDep,
+) -> IngredientCreatedResponse:
+    """Create a user-confirmed standard ingredient and save it to their inventory."""
+
+    service = IngredientCreationService(session, seed_store=seed_store)
+    try:
+        result = service.confirm_new_ingredient(current_user, payload)
+    except IngredientConflictError as exc:
+        session.rollback()
+        raise ApiError(
+            code="CONFLICT",
+            message=str(exc),
+            status_code=409,
+        ) from exc
+    except IngredientSeedStoreError as exc:
+        session.rollback()
+        raise ApiError(
+            code="INGREDIENT_SEED_UNAVAILABLE",
+            message="无法更新确认种子库，食材未创建",
+            status_code=503,
+        ) from exc
+    except IntegrityError as exc:
+        session.rollback()
+        raise ApiError(
+            code="CONFLICT",
+            message="食材或别名已存在，请重新解析后确认",
+            status_code=409,
+        ) from exc
+    session.commit()
+    return result

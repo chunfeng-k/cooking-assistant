@@ -152,6 +152,100 @@ describe('AgentPanel', () => {
     expect(onShopRecipe).toHaveBeenCalledWith('recipe-1', '番茄炒蛋', 4)
   })
 
+  it('creates a researched new ingredient only after confirming the inventory suggestion', async () => {
+    const parseResult: IngredientParseResult = {
+      items: [
+        {
+          raw_text: '腊肉',
+          ingredient_id: null,
+          name: '腊肉',
+          canonical_name: null,
+          quantity: '500',
+          unit: 'g',
+          amount_text: null,
+          quantity_status: 'known',
+          status: 'unrecognized',
+          candidates: [],
+          confidence: 0.1,
+          proposed_new_ingredient: {
+            canonical_name: '腊肉',
+            category: '腌腊肉制品',
+            default_unit: 'g',
+            aliases: ['腊猪肉'],
+            reason: '腊肉是常见腌腊肉制品。',
+            confidence: 0.95,
+            verification: 'web_search',
+            sources: [
+              {
+                title: '腊肉百科',
+                url: 'https://example.com/larou',
+                retrieved_at: '2026-12-20T00:00:00Z',
+              },
+            ],
+          },
+        },
+      ],
+      needs_review: true,
+      message: '发现新食材候选，请确认后才会加入种子库',
+    }
+    const askAgent = vi.fn<CookingApi['askAgent']>(async () => ({
+      reply: '我需要你先确认是否新建腊肉并保存库存。',
+      actions: [{ type: 'propose_inventory_save', payload: parseResult }],
+      sources: [],
+      degraded: false,
+    }))
+    const confirmNewIngredient = vi.fn<CookingApi['confirmNewIngredient']>(async () => ({
+      ingredient_id: 'new-larou',
+      canonical_name: '腊肉',
+      category: '腌腊肉制品',
+      default_unit: 'g',
+      aliases: ['腊猪肉'],
+    }))
+    const saveInventoryItems = vi.fn<CookingApi['saveInventoryItems']>()
+    const onInventorySaved = vi.fn()
+    const api = createTestApi({ askAgent, confirmNewIngredient, saveInventoryItems })
+
+    render(
+      <AgentPanel
+        api={api}
+        token="token"
+        onUnauthorized={vi.fn()}
+        onShopRecipe={vi.fn()}
+        onInventorySaved={onInventorySaved}
+        storage={createMemoryStorage()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('向助手提问'), {
+      target: { value: '帮我把腊肉加入库存' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByText('待确认新食材')).toBeInTheDocument()
+    expect(screen.getByText(/种子库暂无此食材/)).toBeInTheDocument()
+    expect(confirmNewIngredient).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: '确认保存 1 项库存（含 1 项新食材）' }))
+
+    await waitFor(() => {
+      expect(confirmNewIngredient).toHaveBeenCalledWith('token', {
+        canonical_name: '腊肉',
+        category: '腌腊肉制品',
+        default_unit: 'g',
+        aliases: ['腊猪肉'],
+        quantity: '500',
+        unit: 'g',
+        quantity_status: 'known',
+        expiry_date: null,
+      })
+    })
+    expect(saveInventoryItems).not.toHaveBeenCalled()
+    expect(onInventorySaved).toHaveBeenCalled()
+    expect(
+      await screen.findByText(/已保存 1 项库存，其中 1 项新食材已加入标准食材种子库/),
+    ).toBeInTheDocument()
+  })
+
   it('sends a follow-up to the assistant when the user confirms a video tutorial', async () => {
     const firstResponse: AgentResponse = {
       reply: '可以试试番茄炒蛋。要看这道菜的视频教程吗？',

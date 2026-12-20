@@ -18,6 +18,7 @@ from app.schemas.ingredient_parse import (
     IngredientParseResult,
     IngredientParseStatus,
 )
+from app.schemas.ingredient_proposal import IngredientProposal
 from app.services.aliases import normalize_alias
 from app.services.units import normalize_quantity, normalize_unit
 
@@ -201,6 +202,17 @@ class IngredientLLMParseFallback(Protocol):
         lexicon: IngredientLexicon,
     ) -> list[IngredientParseItem] | None:
         """Return mapped candidate items, or None when the fallback is unavailable."""
+
+
+class IngredientResearchProvider(Protocol):
+    """Optional research step for ingredients that still cannot be mapped."""
+
+    def research(
+        self,
+        name: str,
+        lexicon: IngredientLexicon,
+    ) -> IngredientProposal | None:
+        """Return a user-confirmable new-ingredient suggestion when one is found."""
 
 
 class DeterministicIngredientParser:
@@ -496,51 +508,87 @@ class DeterministicIngredientParser:
 
 
 class IngredientParseService:
-    """Load the dictionary and parse with deterministic rules plus optional LLM fallback."""
+    """Parse with deterministic rules, optional LLM fallback, and new-ingredient research."""
 
     def __init__(
         self,
         session: Session,
         fallback: IngredientLLMParseFallback | None = None,
+        researcher: IngredientResearchProvider | None = None,
     ) -> None:
         self._ingredients = IngredientRepository(session)
         self._fallback = fallback
+        self._researcher = researcher
 
     def parse(self, text: str) -> IngredientParseResult:
         """Parse text without writing inventory or parse history."""
 
         lexicon = IngredientLexicon.from_ingredients(self._ingredients.list_with_aliases())
         result = DeterministicIngredientParser(lexicon).parse(text)
-        if self._fallback is None or not any(
+        items: list[IngredientParseItem] = list(result.items)
+        fallback_used = False
+        if self._fallback is not None and any(
             item.status is IngredientParseStatus.UNRECOGNIZED for item in result.items
         ):
-            return result
+            items = []
+            for item in result.items:
+                if item.status is not IngredientParseStatus.UNRECOGNIZED:
+                    items.append(item)
+                    continue
+                fallback_items = self._fallback.parse_segment(item.raw_text, lexicon)
+                if fallback_items:
+                    items.extend(fallback_items)
+                    fallback_used = True
+                else:
+                    items.append(item)
 
-        items: list[IngredientParseItem] = []
-        fallback_used = False
-        for item in result.items:
-            if item.status is not IngredientParseStatus.UNRECOGNIZED:
-                items.append(item)
-                continue
-            fallback_items = self._fallback.parse_segment(item.raw_text, lexicon)
-            if fallback_items:
-                items.extend(fallback_items)
-                fallback_used = True
-            else:
-                items.append(item)
-        if not fallback_used:
+        items, research_used = self._apply_research(items, lexicon)
+        if not fallback_used and not research_used:
             return result
 
         needs_review = any(item.status is not IngredientParseStatus.RECOGNIZED for item in items)
-        if needs_review:
+        if fallback_used and research_used:
+            message = "部分食材由 AI 辅助理解；发现新食材候选，请确认"
+        elif fallback_used:
             message = "部分食材由 AI 辅助理解，部分仍需确认"
+            if not needs_review:
+                message = "部分食材由 AI 辅助理解，请确认"
+        elif research_used:
+            message = "发现新食材候选，请确认后才会加入种子库"
+            if needs_review:
+                message += "；部分食材仍需确认"
         else:
-            message = "部分食材由 AI 辅助理解，请确认"
+            message = "部分食材需要确认"
         return IngredientParseResult(
             items=items,
             needs_review=needs_review,
             message=message,
         )
+
+    def _apply_research(
+        self,
+        items: list[IngredientParseItem],
+        lexicon: IngredientLexicon,
+    ) -> tuple[list[IngredientParseItem], bool]:
+        if self._researcher is None:
+            return items, False
+        cache: dict[str, IngredientProposal | None] = {}
+        result: list[IngredientParseItem] = []
+        used = False
+        for item in items:
+            if item.status is not IngredientParseStatus.UNRECOGNIZED:
+                result.append(item)
+                continue
+            key = (item.name or item.raw_text).strip()
+            if key not in cache:
+                cache[key] = self._researcher.research(key, lexicon)
+            proposal = cache[key]
+            if proposal is None:
+                result.append(item)
+                continue
+            result.append(item.model_copy(update={"proposed_new_ingredient": proposal}))
+            used = True
+        return result, used
 
 
 def _parse_number(token: str) -> Decimal | None:

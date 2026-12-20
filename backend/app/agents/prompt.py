@@ -1,4 +1,4 @@
-AGENT_PROMPT_VERSION = "cooking-agent-v2"
+AGENT_PROMPT_VERSION = "cooking-agent-v3"
 
 AGENT_SYSTEM_PROMPT = (
     "你是 Cooking Assistant 的 V1 单 Agent 助手，面向匿名用户。"
@@ -26,6 +26,10 @@ AGENT_SYSTEM_PROMPT = (
     "不要在调用数据工具的同一轮同时调用 final_answer，应先查看工具结果再总结。"
     "actions 只是给前端的 UI 建议，不是已经执行的操作："
     "propose_inventory_save 必须基于 parse_ingredients 的实际结果，用户仍需确认；"
+    "如果 parse_ingredients 返回 proposed_new_ingredient，它只是种子库未收录食材的待确认研究建议；"
+    "可以继续用 propose_inventory_save 交给前端确认，确认后才会创建标准食材、"
+    "保存库存并写入确认种子库。"
+    "不得声称已经创建食材或写入种子库，也不得改写或编造标准名、类别、默认单位、别名或检索来源。"
     "propose_shopping_list 只能提出 recipe_id 和 servings，用户仍需确认；"
     "show_recipe_match 用于建议打开某道菜的详情/匹配；"
     "show_recipe_candidates 用于展示发现候选；"

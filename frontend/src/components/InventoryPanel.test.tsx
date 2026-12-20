@@ -235,4 +235,90 @@ describe('InventoryPanel', () => {
     await waitFor(() => expect(deleteInventoryItem).toHaveBeenCalledWith('token', 'inv-egg'))
     expect(await screen.findByText(/库存还是空的/)).toBeInTheDocument()
   })
+
+  it('only creates a researched ingredient and inventory after explicit confirmation', async () => {
+    const newIngredientResult: IngredientParseResult = {
+      items: [
+        {
+          raw_text: '腊肉',
+          ingredient_id: null,
+          name: '腊肉',
+          canonical_name: null,
+          quantity: '500',
+          unit: 'g',
+          amount_text: null,
+          quantity_status: 'known',
+          status: 'unrecognized',
+          candidates: [],
+          confidence: 0.1,
+          proposed_new_ingredient: {
+            canonical_name: '腊肉',
+            category: '腌腊肉制品',
+            default_unit: 'g',
+            aliases: ['腊猪肉'],
+            reason: '腊肉是常见腌腊肉制品。',
+            confidence: 0.95,
+            verification: 'web_search',
+            sources: [
+              {
+                title: '腊肉百科',
+                url: 'https://example.com/larou',
+                retrieved_at: '2026-12-20T00:00:00Z',
+              },
+            ],
+          },
+        },
+      ],
+      needs_review: true,
+      message: '发现新食材候选，请确认后才会加入种子库',
+    }
+    const listInventory = vi.fn<CookingApi['listInventory']>(async () => ({ items: [] }))
+    const parseIngredients = vi.fn<CookingApi['parseIngredients']>(async () => newIngredientResult)
+    const confirmNewIngredient = vi.fn<CookingApi['confirmNewIngredient']>(async () => ({
+      ingredient_id: 'new-larou',
+      canonical_name: '腊肉',
+      category: '腌腊肉制品',
+      default_unit: 'g',
+      aliases: ['腊猪肉'],
+    }))
+    const api = createTestApi({
+      listInventory,
+      parseIngredients,
+      confirmNewIngredient,
+    })
+
+    render(<InventoryPanel api={api} token="token" onUnauthorized={vi.fn()} />)
+
+    fireEvent.change(await screen.findByLabelText('食材文本'), { target: { value: '腊肉500克' } })
+    fireEvent.click(screen.getByRole('button', { name: '解析食材' }))
+
+    expect(await screen.findByText('待确认新食材')).toBeInTheDocument()
+    expect(screen.getByText(/种子库暂未收录「腊肉」/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '腊肉百科' })).toHaveAttribute(
+      'href',
+      'https://example.com/larou',
+    )
+    expect(confirmNewIngredient).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('保存 腊肉')).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: '确认新建 腊肉 并保存库存' }))
+
+    await waitFor(() => {
+      expect(confirmNewIngredient).toHaveBeenCalledWith('token', {
+        canonical_name: '腊肉',
+        category: '腌腊肉制品',
+        default_unit: 'g',
+        aliases: ['腊猪肉'],
+        quantity: '500',
+        unit: 'g',
+        quantity_status: 'known',
+        expiry_date: null,
+      })
+    })
+    expect(
+      await screen.findByText(/已将“腊肉”加入标准食材种子库，并保存到你的库存/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '解析结果' })).not.toBeInTheDocument()
+    expect(listInventory).toHaveBeenCalledTimes(2)
+  })
 })

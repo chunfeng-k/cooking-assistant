@@ -3,11 +3,13 @@ import type { FormEvent } from 'react'
 
 import { getErrorMessage, isUnauthorized } from '../api/client'
 import type {
+  ConfirmNewIngredientRequest,
   CookingApi,
   IngredientCandidate,
   IngredientParseItem,
   IngredientParseResult,
   IngredientParseStatus,
+  IngredientProposal,
   InventoryItem,
   InventoryItemInput,
   QuantityStatus,
@@ -50,6 +52,7 @@ interface DraftItem {
   quantityStatus: QuantityStatus
   amountText: string | null
   confidence: number
+  proposal: IngredientProposal | null
   selected: boolean
 }
 
@@ -69,20 +72,24 @@ interface InventoryPanelProps {
 }
 
 function createDrafts(items: IngredientParseItem[]): DraftItem[] {
-  return items.map((item, index) => ({
-    key: `parse-item-${index}`,
-    rawText: item.raw_text,
-    name: item.name,
-    status: item.status,
-    candidates: item.candidates,
-    ingredientId: item.ingredient_id ?? '',
-    quantity: item.quantity ?? '',
-    unit: item.unit ?? '',
-    quantityStatus: item.quantity_status,
-    amountText: item.amount_text,
-    confidence: item.confidence,
-    selected: item.status === 'recognized',
-  }))
+  return items.map((item, index) => {
+    const proposal = item.proposed_new_ingredient ?? null
+    return {
+      key: `parse-item-${index}`,
+      rawText: item.raw_text,
+      name: item.name,
+      status: item.status,
+      candidates: item.candidates,
+      ingredientId: item.ingredient_id ?? '',
+      quantity: item.quantity ?? '',
+      unit: item.unit ?? proposal?.default_unit ?? '',
+      quantityStatus: item.quantity_status,
+      amountText: item.amount_text,
+      confidence: item.confidence,
+      proposal,
+      selected: item.status === 'recognized',
+    }
+  })
 }
 
 function formatQuantity(item: InventoryItem): string {
@@ -149,6 +156,37 @@ function buildSaveItems(drafts: DraftItem[]): {
   return { items, error: null }
 }
 
+function buildConfirmNewIngredientRequest(draft: DraftItem): {
+  request: ConfirmNewIngredientRequest | null
+  error: string | null
+} {
+  const proposal = draft.proposal
+  if (!proposal) {
+    return { request: null, error: `“${draft.rawText}”没有可确认的新食材建议。` }
+  }
+  if (draft.quantityStatus === 'known') {
+    if (!draft.unit) {
+      return { request: null, error: `“${draft.name}”的数量已知，请选择单位。` }
+    }
+    if (!QUANTITY_PATTERN.test(draft.quantity.trim())) {
+      return { request: null, error: `“${draft.name}”的数量格式不正确。` }
+    }
+  }
+  return {
+    request: {
+      canonical_name: proposal.canonical_name,
+      category: proposal.category,
+      default_unit: proposal.default_unit,
+      aliases: proposal.aliases,
+      quantity: draft.quantityStatus === 'known' ? draft.quantity.trim() : null,
+      unit: draft.unit === '' ? null : draft.unit,
+      quantity_status: draft.quantityStatus,
+      expiry_date: null,
+    },
+    error: null,
+  }
+}
+
 export function InventoryPanel({
   api,
   token,
@@ -166,6 +204,7 @@ export function InventoryPanel({
   const [parseResult, setParseResult] = useState<IngredientParseResult | null>(null)
   const [drafts, setDrafts] = useState<DraftItem[]>([])
   const [saving, setSaving] = useState(false)
+  const [confirmingNewKey, setConfirmingNewKey] = useState<string | null>(null)
   const [editing, setEditing] = useState<EditState | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -254,6 +293,36 @@ export function InventoryPanel({
       handleActionError(caughtError)
     } finally {
       setParsing(false)
+    }
+  }
+
+  async function handleConfirmNewIngredient(draft: DraftItem) {
+    setError(null)
+    setNotice(null)
+    const { request, error: validationError } = buildConfirmNewIngredientRequest(draft)
+    if (!request) {
+      setError(validationError ?? '无法确认新食材。')
+      return
+    }
+    setConfirmingNewKey(draft.key)
+    try {
+      const created = await api.confirmNewIngredient(token, request)
+      const remaining = drafts.filter((item) => item.key !== draft.key)
+      setDrafts(remaining)
+      if (remaining.length === 0) {
+        setParseResult(null)
+      }
+      setNotice(`已将“${created.canonical_name}”加入标准食材种子库，并保存到你的库存。`)
+      try {
+        const refreshed = await fetchInventory()
+        setInventory(sortInventory(refreshed))
+      } catch (refreshError) {
+        handleActionError(refreshError)
+      }
+    } catch (caughtError) {
+      handleActionError(caughtError)
+    } finally {
+      setConfirmingNewKey(null)
     }
   }
 
@@ -470,12 +539,14 @@ export function InventoryPanel({
                                 {Math.round(draft.confidence * 100)}%
                               </p>
                             </div>
-                            <span className={`badge badge--${draft.status}`}>
-                              {STATUS_LABELS[draft.status]}
+                            <span
+                              className={`badge badge--${draft.proposal ? 'needs_review' : draft.status}`}
+                            >
+                              {draft.proposal ? '待确认新食材' : STATUS_LABELS[draft.status]}
                             </span>
                           </div>
 
-                          {draft.status === 'unrecognized' && (
+                          {draft.status === 'unrecognized' && !draft.proposal && (
                             <p className="alert alert--warning">
                               无法识别该食材，不能保存。请调整输入后重新解析。
                             </p>
@@ -564,6 +635,61 @@ export function InventoryPanel({
                               </select>
                             </div>
                           </div>
+
+                          {draft.proposal && (
+                            <div className="proposal-card">
+                              <p className="alert alert--warning">
+                                种子库暂未收录「{draft.name}」。AI
+                                检索建议新增为标准食材；确认前不会创建食材或保存库存。
+                              </p>
+                              <p className="helper-text">
+                                建议标准名：{draft.proposal.canonical_name} · 类别：
+                                {draft.proposal.category ?? '未分类'} · 默认单位：
+                                {draft.proposal.default_unit
+                                  ? UNIT_LABELS[draft.proposal.default_unit]
+                                  : '未指定'}{' '}
+                                · 置信度 {Math.round(draft.proposal.confidence * 100)}%
+                              </p>
+                              {draft.proposal.aliases.length > 0 && (
+                                <p className="helper-text">
+                                  建议别名：{draft.proposal.aliases.join('、')}
+                                </p>
+                              )}
+                              {draft.proposal.reason && (
+                                <p className="helper-text">{draft.proposal.reason}</p>
+                              )}
+                              <p className="helper-text">
+                                {draft.proposal.verification === 'web_search'
+                                  ? '已联网检索到来源，以下为实际检索结果。'
+                                  : '未检索到外部来源，仅为模型建议，请谨慎确认。'}
+                              </p>
+                              {draft.proposal.sources.length > 0 && (
+                                <ul className="proposal-sources">
+                                  {draft.proposal.sources.map((source) => (
+                                    <li key={source.url}>
+                                      <a href={source.url} target="_blank" rel="noreferrer">
+                                        {source.title ?? '检索来源'}
+                                      </a>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              <button
+                                type="button"
+                                className="button"
+                                onClick={() => void handleConfirmNewIngredient(draft)}
+                                disabled={confirmingNewKey === draft.key}
+                                aria-label={`确认新建 ${draft.proposal.canonical_name} 并保存库存`}
+                              >
+                                {confirmingNewKey === draft.key
+                                  ? '正在创建…'
+                                  : `确认新建「${draft.proposal.canonical_name}」并保存库存`}
+                              </button>
+                              <p className="helper-text">
+                                确认后会同时加入确认种子库，并写入你的库存；数量使用上方当前填写内容。
+                              </p>
+                            </div>
+                          )}
 
                           <div className="draft-footer">
                             <label className="checkbox">

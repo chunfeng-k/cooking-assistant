@@ -51,6 +51,8 @@ Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /
 
 V1 单 Agent 后端与助手面板已接入（T060–T062/T079/T080）：`POST /api/v1/agent/messages` 使用 DeepSeek 原生 tool calling 和轻量 Tool Loop，只提供库存查询、食材解析、菜谱发现/推荐/详情/匹配、视频搜索等只读工具，不保存服务端对话。Agent 返回 `reply / actions / sources / degraded`；工具失败和无效结构化输出会降级，外部候选不会被标为已验证。前端“助手”标签页将最近 20 条消息保存在浏览器本地，并对库存保存等写入提供用户确认入口。助手会先根据当前库存推荐菜谱，再主动询问是否要看其中某道菜的视频教程；用户确认后，由同一助手调用视频工具并在对话中展示真实 B 站视频链接。独立“视频搜索”标签页已从主导航移除。
 
+新食材确认入库（T083）：当确定性解析和现有标准食材映射都失败时，对未识别名称使用 DeepSeek Search 联网检索并由 LLM 生成结构化新食材建议（标准名、类别、默认单位、别名、理由、置信度和实际检索来源）。解析接口只在候选项上返回 `proposed_new_ingredient`，不写库。只有用户在库存页或助手动作卡中明确点击确认后，前端才调用 `POST /api/v1/ingredients/confirm`：创建 Ingredient 及别名、保存当前用户库存，并把确认项追加到 `backend/seeds/confirmed_ingredients.json`；标准名或别名冲突返回 409。未确认不会创建食材、不会写入库存或种子库，种子导入命令会同时加载确认种子文件。
+
 前端现在可以直接使用已有后端能力：
 
 - 自动创建并复用匿名会话，令牌保存在浏览器本地；会话失效时明确提示并支持重新建立，重置会话需要确认并会删除当前库存。
@@ -158,6 +160,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── deepseek_llm.py
 │   │   │   ├── deepseek_search.py
 │   │   │   ├── ingredient_parse_llm.py
+│   │   │   ├── ingredient_research.py
 │   │   │   ├── recipe_explanation.py
 │   │   │   ├── recipe_llm.py
 │   │   │   ├── recipe_web.py
@@ -166,9 +169,11 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── agent.py
 │   │   │   ├── health.py
 │   │   │   ├── ingredient.py
+│   │   │   ├── ingredient_creation.py
 │   │   │   ├── ingredient_llm_parse.py
-│   │   │   ├── llm.py
 │   │   │   ├── ingredient_parse.py
+│   │   │   ├── ingredient_proposal.py
+│   │   │   ├── llm.py
 │   │   │   ├── inventory.py
 │   │   │   ├── recipe.py
 │   │   │   ├── recipe_discovery.py
@@ -180,8 +185,11 @@ docker compose exec backend python -m app.seed
 │   │   │   └── video.py
 │   │   ├── services/
 │   │   │   ├── aliases.py
+│   │   │   ├── ingredient_creation.py
+│   │   │   ├── ingredient_parse_runtime.py
 │   │   │   ├── ingredient_parsing.py
 │   │   │   ├── ingredient_search.py
+│   │   │   ├── ingredient_seed_store.py
 │   │   │   ├── inventory.py
 │   │   │   ├── recipe_candidate_validation.py
 │   │   │   ├── recipe_detail.py
@@ -212,8 +220,10 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_external_http.py
 │   │   ├── test_health.py
 │   │   ├── test_ingredient_parse_cases.py
+│   │   ├── test_ingredient_creation.py
 │   │   ├── test_ingredient_llm_parsing.py
 │   │   ├── test_ingredient_parsing.py
+│   │   ├── test_ingredient_research.py
 │   │   ├── test_ingredient_search.py
 │   │   ├── test_inventory.py
 │   │   ├── test_models.py

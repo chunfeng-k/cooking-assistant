@@ -41,6 +41,9 @@ export function createTestApi(overrides: Partial<CookingApi> = {}): CookingApi {
       needs_review: false,
       message: null,
     })),
+    confirmNewIngredient: vi.fn(async () => {
+      throw new Error('confirmNewIngredient is not configured in this test')
+    }),
     listInventory: vi.fn(async () => ({ items: [] })),
     saveInventoryItems: vi.fn(async () => ({ items: [] })),
     updateInventoryItem: vi.fn(async () => {

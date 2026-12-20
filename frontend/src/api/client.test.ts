@@ -304,6 +304,40 @@ describe('HttpCookingApi', () => {
     })
   })
 
+  it('posts an explicitly confirmed new ingredient', async () => {
+    const fetchMock = vi.fn<FetchLike>(async () =>
+      jsonResponse({
+        ingredient_id: 'new-larou',
+        canonical_name: '腊肉',
+        category: '腌腊肉制品',
+        default_unit: 'g',
+        aliases: ['腊猪肉'],
+      }),
+    )
+    const api = new HttpCookingApi('http://api.test', fetchMock)
+    const request = {
+      canonical_name: '腊肉',
+      category: '腌腊肉制品',
+      default_unit: 'g' as const,
+      aliases: ['腊猪肉'],
+      quantity: '500',
+      unit: 'g' as const,
+      quantity_status: 'known' as const,
+      expiry_date: null,
+    }
+
+    const response = await api.confirmNewIngredient('session-token', request)
+
+    expect(response.ingredient_id).toBe('new-larou')
+    expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/v1/ingredients/confirm')
+    expect(fetchMock.mock.calls[0][1]?.method).toBe('POST')
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
+      Authorization: 'Bearer session-token',
+      'Content-Type': 'application/json',
+    })
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(request)
+  })
+
   it('converts network failures into a clear ApiRequestError', async () => {
     const fetchMock = vi.fn<FetchLike>(async () => {
       throw new TypeError('Failed to fetch')

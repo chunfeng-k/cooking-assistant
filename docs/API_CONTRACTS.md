@@ -141,7 +141,43 @@ Base URL：`/api/v1`
 - 响应只为候选；**不写入库存**。即使 `needs_review=false`，保存仍必须由用户显式发起 `POST /inventory/items`。
 - 解析优先使用确定性词典和规则；对确定性无法识别的片段，可选用 DeepSeek 结构化兜底。LLM 输出必须通过 Pydantic Schema 校验，`ingredient_id` 只能由服务端词典映射到已有 Ingredient，不得自动创建食材。
 - 种子支持常见通用调料别名（如 `油` → 食用油、`酱油` → 生抽）和无分隔连写拆分（如 `油盐醋` → 食用油、盐、醋）。LLM 兜底成功的响应会带 `message` 提示“部分食材由 AI 辅助理解，请确认”，其结果仍需用户确认。
+- 对确定性解析和 LLM 映射后仍为 `unrecognized` 的项，可调用 DeepSeek Search 检索并用 LLM 研究新食材建议；成功时该项增加可选字段 `proposed_new_ingredient`：
+  - `canonical_name`、`category`、`default_unit`、`aliases`、`reason`、`confidence`；
+  - `verification`：`web_search`（附真实检索来源）或 `llm_only`（未检索到外部来源，仅为模型建议）；
+  - `sources`：`title`、`url`（仅 https）、`retrieved_at`。
+  该对象只是待确认建议，不代表食材已入库；**未确认前不创建 Ingredient、不写库存或确认种子库**。
 - 数量、单位和模糊表达的规则见 `DOMAIN_RULES.md`。
+
+### POST /ingredients/confirm
+
+- 认证：需要。
+- 用途：用户明确确认一个新食材建议后，创建标准食材、保存当前用户库存，并把确认项写入确认种子库。
+- 请求：
+```json
+{
+  "canonical_name": "腊肉",
+  "category": "腌腊肉制品",
+  "default_unit": "g",
+  "aliases": ["腊猪肉"],
+  "quantity": "500",
+  "unit": "g",
+  "quantity_status": "known",
+  "expiry_date": null
+}
+```
+- `quantity`、`unit`、`quantity_status` 的约束与库存保存一致；数量未知时 `quantity` 为空。
+- 响应 201：
+```json
+{
+  "ingredient_id": "uuid",
+  "canonical_name": "腊肉",
+  "category": "腌腊肉制品",
+  "default_unit": "g",
+  "aliases": ["腊猪肉"]
+}
+```
+- 副作用：在同一事务中创建 Ingredient 和 IngredientAlias、保存当前用户库存、追加 `backend/seeds/confirmed_ingredients.json`。标准名或任一别名与现有食材冲突时返回 409 `CONFLICT`，不修改任何数据；确认种子库写入失败返回 503 `INGREDIENT_SEED_UNAVAILABLE` 并回滚。
+- 该接口只能由用户在库存页或助手动作卡明确确认后调用；`/ingredients/parse` 本身不会调用它。
 
 ### POST /inventory/items
 
