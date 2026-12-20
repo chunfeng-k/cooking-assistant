@@ -582,8 +582,9 @@ Base URL：`/api/v1`
   - `show_recipe_candidates`：发现结果候选。
   - `show_recipe_match`：某菜谱的匹配摘要或跳转到匹配/详情页。
   - `propose_shopping_list`：待用户确认的采购清单预览（包含 `recipe_id`、`servings`）。
-  - `show_video_search`：视频搜索入口（包含 `q` 或 `recipe_id`）。
+  - `show_video_search`：推荐菜谱后的视频教程建议入口（包含 `q` 或 `recipe_id`）。前端用它显示“看这道菜的视频教程”按钮；用户点击后把确认消息发回同一助手，由助手调用视频工具并返回真实链接，而不是跳转到独立视频搜索页面。
 - 客户端必须让用户确认后，调用普通写接口；Agent 不直接调用写接口。所有 action 的 payload 必须经 Schema 校验。
+- 当用户询问吃什么、推荐菜或根据库存推荐时，助手必须依据当前库存推荐具体菜谱；推荐后主动询问是否需要其中某道菜的视频教程。只有用户确认后才调用视频工具，视频链接只能来自工具结果并由服务端 `sources` 返回。
 - 助手可以调用只读 Tool（解析/库存查询/菜谱发现/推荐/匹配/视频），不能提供保存库存、修改库存或创建采购清单的工具。
 - `sources` 展示来源类型和真实链接；未审核来源必须带 `warning` 或相应状态，不得伪装为已审核结果。
 - LLM 不可用时返回 503 `AGENT_UNAVAILABLE`；核心业务 API 不受影响。工具失败但助手仍能回答时，`degraded=true` 并在 `reply` 中说明。

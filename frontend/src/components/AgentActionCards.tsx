@@ -27,6 +27,8 @@ interface ActionListProps {
   onUnauthorized: () => void
   onOpenRecipe: (recipeId: string) => void
   onShopRecipe: (recipeId: string, recipeName: string, servings?: number) => void
+  onAskVideoTutorial: (promptText: string) => void
+  disabled?: boolean
   onInventorySaved?: () => void
 }
 
@@ -254,16 +256,34 @@ function ShoppingListActionCard({
   )
 }
 
-function VideoSearchActionCard({ action }: { action: ShowVideoSearchAction }) {
+function VideoSearchActionCard({
+  action,
+  onAskVideoTutorial,
+  disabled,
+}: {
+  action: ShowVideoSearchAction
+  onAskVideoTutorial: (promptText: string) => void
+  disabled?: boolean
+}) {
+  const recipeName = action.payload.q?.trim()
+  const requestText = recipeName
+    ? `请提供「${recipeName}」的视频教程。`
+    : `请提供菜谱 ${action.payload.recipe_id ?? ''} 的视频教程。`
   return (
-    <section className="agent-action-card" aria-label="视频搜索建议">
-      <h4>视频搜索建议</h4>
-      <p>
-        {action.payload.q
-          ? `搜索词：${action.payload.q}`
-          : `菜谱 ID：${action.payload.recipe_id ?? '未知'}`}
+    <section className="agent-action-card" aria-label="视频教程建议">
+      <h4>视频教程</h4>
+      <p>{recipeName ? `菜名：${recipeName}` : `菜谱 ID：${action.payload.recipe_id ?? '未知'}`}</p>
+      <p className="helper-text">
+        需要的话可以由助手继续查找真实教学视频；只有你确认后才会调用视频工具，链接会显示在来源中。
       </p>
-      <p className="helper-text">可以到“视频搜索”页面使用这个关键词继续查找。</p>
+      <button
+        type="button"
+        className="button button--small"
+        onClick={() => onAskVideoTutorial(requestText)}
+        disabled={disabled || (!recipeName && !action.payload.recipe_id)}
+      >
+        {recipeName ? `看「${recipeName}」的视频教程` : '看这道菜的视频教程'}
+      </button>
     </section>
   )
 }
@@ -275,6 +295,8 @@ export function AgentActionList({
   onUnauthorized,
   onOpenRecipe,
   onShopRecipe,
+  onAskVideoTutorial,
+  disabled,
   onInventorySaved,
 }: ActionListProps) {
   if (actions.length === 0) {
@@ -320,7 +342,14 @@ export function AgentActionList({
               />
             )
           case 'show_video_search':
-            return <VideoSearchActionCard key={`video-${index}`} action={action} />
+            return (
+              <VideoSearchActionCard
+                key={`video-${index}`}
+                action={action}
+                onAskVideoTutorial={onAskVideoTutorial}
+                disabled={disabled}
+              />
+            )
         }
       })}
     </div>

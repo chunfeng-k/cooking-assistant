@@ -140,6 +140,10 @@ def test_tool_registry_has_only_read_only_whitelisted_tools(db_session: Session)
     }
     assert "save_inventory" not in names
     assert "create_shopping_list" not in names
+    video_definition = next(
+        tool for tool in registry.tool_definitions() if tool.name == "search_cooking_videos"
+    )
+    assert "用户确认" in video_definition.description
     inventory_definition = next(
         tool for tool in registry.tool_definitions() if tool.name == "get_inventory"
     )

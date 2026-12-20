@@ -130,8 +130,8 @@ describe('AgentPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '发送' }))
 
     expect(await screen.findByText('采购清单建议')).toBeInTheDocument()
-    expect(screen.getByText('视频搜索建议')).toBeInTheDocument()
-    expect(screen.getByText('搜索词：鸡蛋')).toBeInTheDocument()
+    expect(screen.getByText('视频教程')).toBeInTheDocument()
+    expect(screen.getByText('菜名：鸡蛋')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '确认保存 1 项库存' }))
 
     await waitFor(() => {
@@ -150,6 +150,70 @@ describe('AgentPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '去确认采购清单' }))
     expect(onShopRecipe).toHaveBeenCalledWith('recipe-1', '番茄炒蛋', 4)
+  })
+
+  it('sends a follow-up to the assistant when the user confirms a video tutorial', async () => {
+    const firstResponse: AgentResponse = {
+      reply: '可以试试番茄炒蛋。要看这道菜的视频教程吗？',
+      actions: [
+        {
+          type: 'show_video_search',
+          payload: { q: '番茄炒蛋', recipe_id: null },
+        },
+      ],
+      sources: [],
+      degraded: false,
+    }
+    const secondResponse: AgentResponse = {
+      reply: '找到番茄炒蛋的视频教程，链接在来源中。',
+      actions: [],
+      sources: [
+        {
+          source_type: 'bilibili',
+          title: '番茄炒蛋教程',
+          url: 'https://www.bilibili.com/video/BV1test',
+          retrieved_at: null,
+          warning: null,
+          verification_status: null,
+        },
+      ],
+      degraded: false,
+    }
+    const askAgent = vi
+      .fn<CookingApi['askAgent']>()
+      .mockResolvedValueOnce(firstResponse)
+      .mockResolvedValueOnce(secondResponse)
+    const api = createTestApi({ askAgent })
+
+    render(
+      <AgentPanel
+        api={api}
+        token="token"
+        onUnauthorized={vi.fn()}
+        onShopRecipe={vi.fn()}
+        storage={createMemoryStorage()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('向助手提问'), {
+      target: { value: '根据我的库存推荐几道菜。' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    expect(
+      await screen.findByText('可以试试番茄炒蛋。要看这道菜的视频教程吗？'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '看「番茄炒蛋」的视频教程' }))
+
+    await waitFor(() => expect(askAgent).toHaveBeenCalledTimes(2))
+    expect(askAgent.mock.calls[1][1]).toEqual([
+      { role: 'user', content: '根据我的库存推荐几道菜。' },
+      { role: 'assistant', content: '可以试试番茄炒蛋。要看这道菜的视频教程吗？' },
+      { role: 'user', content: '请提供「番茄炒蛋」的视频教程。' },
+    ])
+    expect(await screen.findByText('找到番茄炒蛋的视频教程，链接在来源中。')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'https://www.bilibili.com/video/BV1test' }),
+    ).toBeInTheDocument()
   })
 
   it('does not silently save a parsed inventory result that needs review', async () => {

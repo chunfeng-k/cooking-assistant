@@ -155,10 +155,12 @@ export function AgentPanel({
     saveHistory(storage, history)
   }, [history, storage])
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function sendMessage(rawText: string, clearInput: boolean) {
     setError(null)
-    const normalized = input.trim()
+    if (sending) {
+      return
+    }
+    const normalized = rawText.trim()
     if (!normalized) {
       setError('请输入想对助手说的话。')
       return
@@ -189,7 +191,9 @@ export function AgentPanel({
         degraded: response.degraded,
       }
       setHistory((current) => [...current, userEntry, assistantEntry].slice(-MAX_HISTORY))
-      setInput('')
+      if (clearInput) {
+        setInput('')
+      }
     } catch (caughtError) {
       if (isUnauthorized(caughtError)) {
         onUnauthorized()
@@ -199,6 +203,15 @@ export function AgentPanel({
     } finally {
       setSending(false)
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void sendMessage(input, true)
+  }
+
+  function handleVideoTutorialRequest(promptText: string) {
+    void sendMessage(promptText, false)
   }
 
   function handleClearHistory() {
@@ -230,6 +243,8 @@ export function AgentPanel({
             onUnauthorized={onUnauthorized}
             onOpenRecipe={setDetailRecipeId}
             onShopRecipe={onShopRecipe}
+            onAskVideoTutorial={handleVideoTutorialRequest}
+            disabled={sending}
             onInventorySaved={onInventorySaved}
           />
         )}
@@ -246,7 +261,7 @@ export function AgentPanel({
         <div>
           <h2 id="agent-heading">助手</h2>
           <p className="helper-text">
-            用自然语言询问库存、推荐、匹配或视频建议。助手只调用只读工具；保存库存和创建采购清单仍需要你在界面上确认。
+            用自然语言询问库存、推荐或视频教程。助手会根据当前库存推荐菜谱，并在推荐后主动询问是否想看教学视频；保存库存和创建采购清单仍需要你在界面上确认。
           </p>
         </div>
         <button
@@ -277,16 +292,16 @@ export function AgentPanel({
             <button
               type="button"
               className="button button--secondary button--small"
-              onClick={() => setInput('推荐几道现在可以做的菜。')}
+              onClick={() => setInput('根据我的库存推荐几道菜。')}
             >
-              推荐几道菜
+              根据库存推荐
             </button>
             <button
               type="button"
               className="button button--secondary button--small"
-              onClick={() => setInput('帮我找番茄炒蛋的视频。')}
+              onClick={() => setInput('帮我看看现在能做什么菜。')}
             >
-              找视频
+              现在能做什么
             </button>
           </div>
         </div>
@@ -317,7 +332,7 @@ export function AgentPanel({
             maxLength={4000}
             rows={3}
             disabled={sending}
-            placeholder="例如：我只有鸡蛋和番茄，能做什么？"
+            placeholder="例如：根据我的库存推荐几道菜"
           />
         </div>
         <div className="form-actions">

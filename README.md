@@ -39,7 +39,7 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线、食材解析 Schema 与确定性解析 Provider、`POST /api/v1/ingredients/parse`、`GET /api/v1/ingredients`、库存保存/查询/更新/删除接口，以及解析异常和跨用户隔离测试。
 
-已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。
+已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。该 Provider 现在由助手在推荐菜谱后主动调用，不再作为独立的主导航功能。
 
 同时已新增 DeepSeek LLM Provider Adapter（T069）：模型、密钥、超时来自配置，使用 JSON Output 并经过 Pydantic Schema 校验，支持有限重试和错误降级。菜谱发现 Schema、来源/Provider 接口和 curated 查询 Provider 也已建立（T075）。推荐与单菜谱匹配的解释已接入 DeepSeek（T035），LLM 只替换解释文本；失败或非法输出回退确定性模板并标记 `degraded=true`。
 
@@ -49,7 +49,7 @@ Milestone 4 采购清单后端已完成：`POST /api/v1/shopping-lists`、`GET /
 
 菜谱发现链路已完成：`POST /api/v1/recipes/discover` 优先返回 curated 菜谱，无结果时按 `llm_generated → web_retrieved` 回退；网页候选通过 DeepSeek Search 获取真实来源 URL/标题并用 LLM 提取正文，未知配料以 `pending_ingredients` 标记且不自动创建食材、不保存为 Recipe；外部候选只保存为 `draft`。同时新增 `GET /api/v1/recipes/{recipe_id}` 详情接口，已发现候选可继续用于匹配和采购清单。
 
-V1 单 Agent 后端与助手面板已接入（T060–T062/T079/T080）：`POST /api/v1/agent/messages` 使用 DeepSeek 原生 tool calling 和轻量 Tool Loop，只提供库存查询、食材解析、菜谱发现/推荐/详情/匹配、视频搜索等只读工具，不保存服务端对话。Agent 返回 `reply / actions / sources / degraded`；工具失败和无效结构化输出会降级，外部候选不会被标为已验证。前端“助手”标签页将最近 20 条消息保存在浏览器本地，并对库存保存等写入提供用户确认入口。
+V1 单 Agent 后端与助手面板已接入（T060–T062/T079/T080）：`POST /api/v1/agent/messages` 使用 DeepSeek 原生 tool calling 和轻量 Tool Loop，只提供库存查询、食材解析、菜谱发现/推荐/详情/匹配、视频搜索等只读工具，不保存服务端对话。Agent 返回 `reply / actions / sources / degraded`；工具失败和无效结构化输出会降级，外部候选不会被标为已验证。前端“助手”标签页将最近 20 条消息保存在浏览器本地，并对库存保存等写入提供用户确认入口。助手会先根据当前库存推荐菜谱，再主动询问是否要看其中某道菜的视频教程；用户确认后，由同一助手调用视频工具并在对话中展示真实 B 站视频链接。独立“视频搜索”标签页已从主导航移除。
 
 前端现在可以直接使用已有后端能力：
 
@@ -58,8 +58,7 @@ V1 单 Agent 后端与助手面板已接入（T060–T062/T079/T080）：`POST /
 - 推荐：展示匹配状态、解释、已拥有/缺失/需确认/可替代分组，并可查看菜谱详情。
 - 发现：展示来源类型、审核状态、真实来源 URL/标题、警告和未匹配配料；外部候选不显示为已验证。
 - 详情与采购清单：详情弹窗同时加载当前库存匹配；从推荐或发现选择菜谱后可确认份数创建采购清单、查看快照、勾选购买状态和可选建议，勾选不会修改库存。
-- 视频搜索：展示 Provider 返回的 Bilibili 视频标题、平台、链接和可用元数据，明确区分具体视频与官方搜索页回退。
-- 助手：自然语言提问，本地保存最近 20 条对话并支持清空；展示回复、来源、警告和 UI 动作建议；库存保存建议需要用户点击确认后调用普通 API，采购清单建议进入采购清单页确认份数。
+- 助手：根据当前库存推荐菜谱，并在推荐后主动询问是否要看视频教程；用户点击“看这道菜的视频教程”后把确认消息发回同一助手，对话内展示真实 B 站视频链接。本地保存最近 20 条对话并支持清空；展示回复、来源、警告和 UI 动作建议；库存保存建议需要用户点击确认后调用普通 API，采购清单建议进入采购清单页确认份数。
 - 已实现 T063、T064、T065、T066 和 T080。
 
 ## 快速启动

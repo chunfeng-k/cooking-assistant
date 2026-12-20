@@ -8,12 +8,11 @@ import { InventoryPanel } from './components/InventoryPanel'
 import { RecommendationPanel } from './components/RecommendationPanel'
 import { ShoppingListPanel } from './components/ShoppingListPanel'
 import type { ShoppingTarget } from './components/ShoppingListPanel'
-import { VideoSearchPanel } from './components/VideoSearchPanel'
 import { AGENT_HISTORY_STORAGE_KEY, SESSION_TOKEN_STORAGE_KEY } from './config'
 import './App.css'
 
 type SessionStatus = 'connecting' | 'ready' | 'error' | 'expired'
-type Tab = 'inventory' | 'recommend' | 'discover' | 'shopping' | 'video' | 'assistant'
+type Tab = 'inventory' | 'recommend' | 'discover' | 'shopping' | 'assistant'
 type SessionTokenStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 interface AppProps {
@@ -151,11 +150,10 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
     <div className="app-shell">
       <header className="app-header">
         <div className="brand">
-          <p className="eyebrow">匿名模式 · 结构化操作优先</p>
+          <p className="eyebrow">匿名模式 · 助手推荐 + 结构化确认</p>
           <h1>Cooking Assistant</h1>
           <p className="lede">
-            管理现有食材，查看菜谱推荐与可确认的来源候选，生成采购清单，搜索 Bilibili
-            视频，或直接向只读助手提问；外部来源会明确展示审核状态与降级信息。
+            告诉助手你的库存，让助手推荐菜谱；推荐后可以直接询问是否要看视频教程。库存保存和采购清单仍需要你在结构化界面确认。
           </p>
         </div>
 
@@ -259,6 +257,17 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
             <button
               type="button"
               role="tab"
+              id="assistant-tab"
+              aria-selected={activeTab === 'assistant'}
+              aria-controls="assistant-panel"
+              className={`nav-tab ${activeTab === 'assistant' ? 'nav-tab--active' : ''}`}
+              onClick={() => setActiveTab('assistant')}
+            >
+              助手
+            </button>
+            <button
+              type="button"
+              role="tab"
               id="recommend-tab"
               aria-selected={activeTab === 'recommend'}
               aria-controls="recommend-panel"
@@ -288,28 +297,6 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
               onClick={() => setActiveTab('shopping')}
             >
               采购清单
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="video-tab"
-              aria-selected={activeTab === 'video'}
-              aria-controls="video-panel"
-              className={`nav-tab ${activeTab === 'video' ? 'nav-tab--active' : ''}`}
-              onClick={() => setActiveTab('video')}
-            >
-              视频搜索
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="assistant-tab"
-              aria-selected={activeTab === 'assistant'}
-              aria-controls="assistant-panel"
-              className={`nav-tab ${activeTab === 'assistant' ? 'nav-tab--active' : ''}`}
-              onClick={() => setActiveTab('assistant')}
-            >
-              助手
             </button>
           </nav>
 
@@ -372,14 +359,6 @@ function App({ api = cookingApi, storage = window.localStorage }: AppProps = {})
                   onClearTarget={() => setShoppingTarget(null)}
                 />
               )}
-            </div>
-            <div
-              id="video-panel"
-              role="tabpanel"
-              aria-labelledby="video-tab"
-              hidden={activeTab !== 'video'}
-            >
-              <VideoSearchPanel api={api} token={token} onUnauthorized={handleUnauthorized} />
             </div>
             <div
               id="assistant-panel"

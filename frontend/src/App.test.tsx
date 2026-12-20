@@ -63,7 +63,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: '重新建立匿名会话' }))
 
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1))
-    expect(await screen.findByRole('tab', { name: '视频搜索' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: '助手' })).toBeInTheDocument()
     expect(storage.getItem(SESSION_TOKEN_STORAGE_KEY)).toBe('renewed-token')
   })
 
@@ -109,6 +109,7 @@ describe('App', () => {
     render(<App api={api} storage={storage} />)
 
     await screen.findByRole('tab', { name: '推荐' })
+    expect(screen.queryByRole('tab', { name: '视频搜索' })).not.toBeInTheDocument()
     expect(recommendRecipes).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('tab', { name: '推荐' }))
 

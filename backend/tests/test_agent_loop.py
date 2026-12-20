@@ -267,3 +267,13 @@ def test_agent_accepts_plain_text_fallback_without_actions() -> None:
     assert response.reply == "我可以帮你查询库存和菜谱。"
     assert response.actions == []
     assert response.degraded is False
+
+
+def test_agent_prompt_requires_inventory_recommendation_and_video_follow_up() -> None:
+    prompt = AGENT_SYSTEM_PROMPT
+
+    assert "get_inventory" in prompt
+    assert "recommend_recipes" in prompt
+    assert "主动询问" in prompt
+    assert "search_cooking_videos" in prompt
+    assert "不得编造 URL" in prompt

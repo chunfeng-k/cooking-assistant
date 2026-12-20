@@ -164,7 +164,8 @@ class CookingToolRegistry:
             ),
             _RegisteredTool(
                 "search_cooking_videos",
-                "搜索 Bilibili 烹饪视频；结果和平台搜索页链接都来自 Provider。",
+                "仅在用户确认想看某道菜的视频教程后，按菜名搜索 Bilibili 教学视频；"
+                "结果和平台搜索页链接都来自 Provider。",
                 SearchVideosArgs,
                 self._handle_search_videos,
             ),
