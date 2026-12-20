@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.agent import router as agent_router
 from app.api.errors import api_error_handler
 from app.api.ingredients import router as ingredients_router
 from app.api.inventory import router as inventory_router
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 app.add_exception_handler(ApiError, api_error_handler)
 app.include_router(sessions_router)
+app.include_router(agent_router)
 app.include_router(ingredients_router)
 app.include_router(inventory_router)
 app.include_router(recipes_router)

@@ -170,8 +170,9 @@ Milestone 5 退出条件：至少一种视频链路可用或按 ADR 完成回退
 - [x] T062 实现单 Agent Tool Loop。  
   验收：使用 DeepSeek 工具调用与轻量循环（不引入 LangChain/LangGraph）；白名单、最大步数、超时、参数校验和一个错误降级齐全；外部内容不能改变指令；LLM 不可用时明确失败；Mock LLM 测试覆盖。  
   实现（2026-12-20）：新增 `CookingAgent` 轻量循环，使用 DeepSeek 原生 tool calling 和 `final_answer` 终止工具；工具白名单由 `CookingToolRegistry` 强制，参数经 Pydantic Schema 校验，循环受 `AGENT_MAX_STEPS` 和 `AGENT_MAX_HISTORY_MESSAGES` 限制。LLM 超时/错误转为 `AgentUnavailableError`；工具失败、参数错误、无效 final_answer 会记录降级并继续，超步数返回降级答复。工具结果中的外部内容按不可信内容包装，sources 仅由工具结果生成，外部候选动作不允许伪造 verified；Mock LLM 测试覆盖直接答复、工具调用、失败降级、步数限制、历史限制与动作清理。
-- [ ] T079 实现 Agent API。  
-  验收：`POST /agent/messages` 符合契约；Bearer 鉴权；仅接受 user/assistant 历史和长度限制；服务端不存对话；返回 reply/actions/sources/degraded；动作须经前端确认后调用普通 API；限流和错误处理正确。
+- [x] T079 实现 Agent API。  
+  验收：`POST /agent/messages` 符合契约；Bearer 鉴权；仅接受 user/assistant 历史和长度限制；服务端不存对话；返回 reply/actions/sources/degraded；动作须经前端确认后调用普通 API；限流和错误处理正确。  
+  实现（2026-12-20）：新增 `POST /api/v1/agent/messages`，Bearer 鉴权，按请求构建带当前匿名用户上下文的 Agent；不保存服务端对话。请求历史由 Schema 限制为 user/assistant、最多 20 条、单条 4000 字符且 user 收尾；LLM 不可用映射 503 `AGENT_UNAVAILABLE`，配置历史超限映射 422；工具只读，动作仅为 UI 建议。已用真实 DeepSeek 做“我现在有哪些食材？”API 冒烟测试（degraded=false）并清理会话；限流由现有全局中间件覆盖。
 - [ ] T080 实现匿名会话初始化和前端助手入口/面板。  
   验收：前端创建和携带匿名令牌；支持清除当前数据；助手面板在本地保存最近消息并可清除；展示动作建议、来源和警告；调用普通确认接口完成写入；无服务端对话；错误/降级和移动端可用。  
   部分完成（2026-12-19）：前端已实现匿名会话自动创建、令牌持久化、失效提示、请求携带 Bearer 令牌和确认后重置会话；助手入口/面板待 T069/T060-T062/T079 完成后接入。
