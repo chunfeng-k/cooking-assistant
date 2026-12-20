@@ -9,8 +9,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models.enums import SourceType, VerificationStatus
 from app.models.user import User
+from app.providers.ingredient_parse_llm import build_ingredient_parse_fallback
 from app.schemas.agent import AgentSource
 from app.schemas.inventory import format_quantity
 from app.schemas.llm import LLMToolDefinition
@@ -173,7 +175,10 @@ class CookingToolRegistry:
 
     def _handle_parse_ingredients(self, raw: BaseModel) -> ToolExecutionResult:
         args = cast(ParseIngredientsArgs, raw)
-        result = IngredientParseService(self._session).parse(args.text)
+        result = IngredientParseService(
+            self._session,
+            fallback=build_ingredient_parse_fallback(get_settings()),
+        ).parse(args.text)
         return ToolExecutionResult(content=result.model_dump(mode="json"))
 
     def _handle_get_inventory(self, raw: BaseModel) -> ToolExecutionResult:

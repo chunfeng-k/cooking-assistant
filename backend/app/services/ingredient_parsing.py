@@ -192,6 +192,17 @@ class IngredientParseProvider(Protocol):
         """Parse free text into candidate ingredient items."""
 
 
+class IngredientLLMParseFallback(Protocol):
+    """Optional second-pass parser for segments the deterministic parser rejects."""
+
+    def parse_segment(
+        self,
+        segment: str,
+        lexicon: IngredientLexicon,
+    ) -> list[IngredientParseItem] | None:
+        """Return mapped candidate items, or None when the fallback is unavailable."""
+
+
 class DeterministicIngredientParser:
     """Rule-based parser using the stored ingredient dictionary and aliases."""
 
@@ -202,7 +213,9 @@ class DeterministicIngredientParser:
         """Parse free text into candidate ingredient items."""
 
         segments = self._split_segments(text)
-        items = [self._parse_segment(segment) for segment in segments]
+        items: list[IngredientParseItem] = []
+        for segment in segments:
+            items.extend(self._parse_segment(segment))
         needs_review = any(item.status is not IngredientParseStatus.RECOGNIZED for item in items)
         return IngredientParseResult(
             items=items,
@@ -215,7 +228,19 @@ class DeterministicIngredientParser:
         segments = [part for part in parts if part]
         return segments or [text.strip()]
 
-    def _parse_segment(self, segment: str) -> IngredientParseItem:
+    def _parse_segment(self, segment: str) -> list[IngredientParseItem]:
+        item = self._parse_single_segment(segment)
+        if item.status is not IngredientParseStatus.UNRECOGNIZED:
+            return [item]
+        compound = self._compound_parts(segment)
+        if compound is None:
+            return [item]
+        parts = [self._parse_single_segment(part) for part in compound]
+        if any(part.status is IngredientParseStatus.UNRECOGNIZED for part in parts):
+            return [item]
+        return parts
+
+    def _parse_single_segment(self, segment: str) -> IngredientParseItem:
         candidates = self._lexicon.lookup(segment)
         if candidates:
             return self._build_name_only_item(segment, candidates)
@@ -235,6 +260,36 @@ class DeterministicIngredientParser:
             )
 
         return self._build_name_only_item(segment, self._lexicon.lookup(segment))
+
+    def _compound_parts(self, segment: str) -> list[str] | None:
+        """Split a no-separator seasoning run into known lexicon keys."""
+
+        try:
+            normalized = normalize_alias(segment)
+        except ValueError:
+            return None
+        compact = "".join(normalized.split())
+        if len(compact) < 2 or len(compact) > 64:
+            return None
+        keys = sorted(self._lexicon.entries, key=len, reverse=True)
+        best: list[list[str] | None] = [None] * (len(compact) + 1)
+        best[0] = []
+        for start in range(len(compact)):
+            prefix = best[start]
+            if prefix is None:
+                continue
+            for key in keys:
+                if not compact.startswith(key, start):
+                    continue
+                end = start + len(key)
+                candidate = [*prefix, key]
+                current_best = best[end]
+                if current_best is None or len(candidate) < len(current_best):
+                    best[end] = candidate
+        parts = best[-1]
+        if parts is None or len(parts) < 2:
+            return None
+        return parts
 
     def _match_numeric(self, segment: str) -> _NumericMatch | None:
         patterns = (
@@ -441,16 +496,51 @@ class DeterministicIngredientParser:
 
 
 class IngredientParseService:
-    """Load the ingredient dictionary and parse one text request."""
+    """Load the dictionary and parse with deterministic rules plus optional LLM fallback."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(
+        self,
+        session: Session,
+        fallback: IngredientLLMParseFallback | None = None,
+    ) -> None:
         self._ingredients = IngredientRepository(session)
+        self._fallback = fallback
 
     def parse(self, text: str) -> IngredientParseResult:
         """Parse text without writing inventory or parse history."""
 
         lexicon = IngredientLexicon.from_ingredients(self._ingredients.list_with_aliases())
-        return DeterministicIngredientParser(lexicon).parse(text)
+        result = DeterministicIngredientParser(lexicon).parse(text)
+        if self._fallback is None or not any(
+            item.status is IngredientParseStatus.UNRECOGNIZED for item in result.items
+        ):
+            return result
+
+        items: list[IngredientParseItem] = []
+        fallback_used = False
+        for item in result.items:
+            if item.status is not IngredientParseStatus.UNRECOGNIZED:
+                items.append(item)
+                continue
+            fallback_items = self._fallback.parse_segment(item.raw_text, lexicon)
+            if fallback_items:
+                items.extend(fallback_items)
+                fallback_used = True
+            else:
+                items.append(item)
+        if not fallback_used:
+            return result
+
+        needs_review = any(item.status is not IngredientParseStatus.RECOGNIZED for item in items)
+        if needs_review:
+            message = "部分食材由 AI 辅助理解，部分仍需确认"
+        else:
+            message = "部分食材由 AI 辅助理解，请确认"
+        return IngredientParseResult(
+            items=items,
+            needs_review=needs_review,
+            message=message,
+        )
 
 
 def _parse_number(token: str) -> Decimal | None:

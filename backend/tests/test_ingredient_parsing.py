@@ -89,6 +89,27 @@ def test_parse_recognizes_known_items_quantities_and_aliases() -> None:
     assert pork.amount_text is None
 
 
+def test_parse_splits_concatenated_seasonings_without_separators() -> None:
+    oil = _entry("食用油", Unit.MILLILITER)
+    salt = _entry("盐", Unit.GRAM)
+    vinegar = _entry("醋", Unit.MILLILITER)
+    lexicon = IngredientLexicon(
+        entries={
+            normalize_alias("油"): (oil,),
+            normalize_alias("食用油"): (oil,),
+            normalize_alias("盐"): (salt,),
+            normalize_alias("醋"): (vinegar,),
+        }
+    )
+
+    result = DeterministicIngredientParser(lexicon).parse("油盐醋")
+
+    assert [item.canonical_name for item in result.items] == ["食用油", "盐", "醋"]
+    assert [item.raw_text for item in result.items] == ["油", "盐", "醋"]
+    assert result.needs_review is False
+    assert all(item.status is IngredientParseStatus.RECOGNIZED for item in result.items)
+
+
 @pytest.mark.parametrize(
     ("text", "expected_quantity", "expected_unit", "expected_name"),
     [

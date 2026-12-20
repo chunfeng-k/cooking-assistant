@@ -33,11 +33,11 @@ V1 采用 **单 Agent + 多 Tool + 确定性业务 Service**。暂不引入多 A
 
 ## 当前状态
 
-已完成 Milestone 0 与 Milestone 1：核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试、单位维度/换算模块，以及食材/菜谱种子目录和可重复导入命令。当前种子包含 62 个标准食材、68 个别名和 20 道菜谱；20 道菜谱已由 `chunfeng-k` 于 2026-12-18 人工审核并全部标记为 `verified`。
+已完成 Milestone 0 与 Milestone 1：核心 ORM 模型、首个 Alembic 迁移、Repository 层、数据库 CRUD 测试、单位维度/换算模块，以及食材/菜谱种子目录和可重复导入命令。当前种子包含 62 个标准食材、70 个别名和 20 道菜谱；20 道菜谱已由 `chunfeng-k` 于 2026-12-18 人工审核并全部标记为 `verified`。
 
 已完成外部方案决策（T009/T050/T073）：联网菜谱检索使用 DeepSeek Search API；Bilibili 作为 V1 唯一视频平台，使用 DeepSeek Search 的 B 站视频结果并回退官方搜索页；抖音已移除，详见 [ADR-0004](docs/ADR/0004-search-and-video-providers.md)。
 
-Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线、食材解析 Schema 与确定性解析 Provider、`POST /api/v1/ingredients/parse`、`GET /api/v1/ingredients`、库存保存/查询/更新/删除接口，以及解析异常和跨用户隔离测试。
+Milestone 2 已完成：匿名会话与 Bearer 认证、外部调用安全基线、食材解析 Schema 与确定性解析 Provider（确定性规则无法识别时使用 DeepSeek 结构化兜底）、`POST /api/v1/ingredients/parse`、`GET /api/v1/ingredients`、库存保存/查询/更新/删除接口，以及解析异常和跨用户隔离测试。
 
 已接入 DeepSeek Search API，并实现 Bilibili 视频搜索 Provider 与 `GET /api/v1/videos/search`：优先返回真实 B 站视频链接，无法获得结果时明确回退到 B 站官方搜索页。该 Provider 现在由助手在推荐菜谱后主动调用，不再作为独立的主导航功能。
 
@@ -157,6 +157,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── providers/
 │   │   │   ├── deepseek_llm.py
 │   │   │   ├── deepseek_search.py
+│   │   │   ├── ingredient_parse_llm.py
 │   │   │   ├── recipe_explanation.py
 │   │   │   ├── recipe_llm.py
 │   │   │   ├── recipe_web.py
@@ -165,6 +166,7 @@ docker compose exec backend python -m app.seed
 │   │   │   ├── agent.py
 │   │   │   ├── health.py
 │   │   │   ├── ingredient.py
+│   │   │   ├── ingredient_llm_parse.py
 │   │   │   ├── llm.py
 │   │   │   ├── ingredient_parse.py
 │   │   │   ├── inventory.py
@@ -210,6 +212,7 @@ docker compose exec backend python -m app.seed
 │   │   ├── test_external_http.py
 │   │   ├── test_health.py
 │   │   ├── test_ingredient_parse_cases.py
+│   │   ├── test_ingredient_llm_parsing.py
 │   │   ├── test_ingredient_parsing.py
 │   │   ├── test_ingredient_search.py
 │   │   ├── test_inventory.py

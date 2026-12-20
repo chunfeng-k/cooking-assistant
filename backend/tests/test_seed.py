@@ -38,6 +38,14 @@ def test_seed_catalog_contains_supported_ingredients() -> None:
     assert Unit.PIECE in {seed.default_unit for seed in seeds}
 
 
+def test_seed_catalog_includes_generic_seasoning_aliases() -> None:
+    seeds = load_ingredient_seeds(DEFAULT_SEEDS_DIR / "ingredients.json")
+    by_name = {seed.canonical_name: seed for seed in seeds}
+
+    assert "油" in {alias.alias for alias in by_name["食用油"].aliases}
+    assert "酱油" in {alias.alias for alias in by_name["生抽"].aliases}
+
+
 def test_seed_ingredients_is_idempotent_and_normalizes_aliases(db_session: Session) -> None:
     seeds = [
         IngredientSeed(

@@ -273,7 +273,7 @@
     "canonical_name": "生抽",
     "category": "调味品",
     "default_unit": "ml",
-    "aliases": []
+    "aliases": [{ "alias": "酱油" }]
   },
   {
     "canonical_name": "老抽",
@@ -291,7 +291,7 @@
     "canonical_name": "食用油",
     "category": "调味品",
     "default_unit": "ml",
-    "aliases": [{ "alias": "植物油" }, { "alias": "色拉油" }]
+    "aliases": [{ "alias": "油" }, { "alias": "植物油" }, { "alias": "色拉油" }]
   },
   {
     "canonical_name": "香油",

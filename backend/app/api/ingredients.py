@@ -3,7 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.api.deps import CurrentUser, SessionDep
+from app.core.config import get_settings
 from app.core.exceptions import ApiError
+from app.providers.ingredient_parse_llm import build_ingredient_parse_fallback
 from app.schemas.ingredient import IngredientSearchResponse
 from app.schemas.ingredient_parse import IngredientParseRequest, IngredientParseResult
 from app.services.ingredient_parsing import IngredientParseService
@@ -38,4 +40,7 @@ def parse_ingredients(
 ) -> IngredientParseResult:
     """Parse ingredient text into candidates without writing inventory."""
 
-    return IngredientParseService(session).parse(request.text)
+    return IngredientParseService(
+        session,
+        fallback=build_ingredient_parse_fallback(get_settings()),
+    ).parse(request.text)

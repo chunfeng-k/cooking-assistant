@@ -139,6 +139,8 @@ Base URL：`/api/v1`
 - `status` 不为 `recognized` 的项不得静默丢弃；`needs_review` 为 true 时，至少有一项需要用户处理。
 - `confidence` 是解析器建议值，仅用于提示；不能作为跳过用户确认的依据。
 - 响应只为候选；**不写入库存**。即使 `needs_review=false`，保存仍必须由用户显式发起 `POST /inventory/items`。
+- 解析优先使用确定性词典和规则；对确定性无法识别的片段，可选用 DeepSeek 结构化兜底。LLM 输出必须通过 Pydantic Schema 校验，`ingredient_id` 只能由服务端词典映射到已有 Ingredient，不得自动创建食材。
+- 种子支持常见通用调料别名（如 `油` → 食用油、`酱油` → 生抽）和无分隔连写拆分（如 `油盐醋` → 食用油、盐、醋）。LLM 兜底成功的响应会带 `message` 提示“部分食材由 AI 辅助理解，请确认”，其结果仍需用户确认。
 - 数量、单位和模糊表达的规则见 `DOMAIN_RULES.md`。
 
 ### POST /inventory/items
