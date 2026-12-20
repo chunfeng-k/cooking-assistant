@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import ValidationError
 
@@ -16,6 +18,8 @@ from app.schemas.agent import (
     AgentResponse,
     AgentSource,
     ShowRecipeCandidatesAction,
+    ShowVideoSearchAction,
+    ShowVideoSearchPayload,
 )
 from app.schemas.llm import (
     LLMMessage,
@@ -27,6 +31,13 @@ from app.schemas.llm import (
 from app.tools import CookingToolError, CookingToolRegistry, ToolExecutionResult
 
 FINAL_ANSWER_TOOL_NAME = "final_answer"
+MAX_AGENT_ACTIONS = 10
+
+
+@dataclass(frozen=True, slots=True)
+class _RecommendedRecipe:
+    recipe_id: UUID
+    name: str
 
 
 class AgentUnavailableError(Exception):
@@ -72,6 +83,7 @@ class CookingAgent:
         tool_definitions = [*self._tools.tool_definitions(), _final_answer_definition()]
         sources: list[AgentSource] = []
         degraded = False
+        recommended_recipes: list[_RecommendedRecipe] = []
 
         for _ in range(self._max_steps):
             try:
@@ -108,6 +120,8 @@ class CookingAgent:
                         )
                         continue
                     degraded = degraded or result.degraded
+                    if call.name == "recommend_recipes":
+                        recommended_recipes = _extract_recommended_recipes(result)
                     sources = _merge_sources(sources, result.sources)
                     messages.append(
                         LLMToolResultMessage(
@@ -136,7 +150,10 @@ class CookingAgent:
                     if final_answer is not None:
                         return AgentResponse(
                             reply=final_answer.reply,
-                            actions=_sanitize_actions(final_answer.actions),
+                            actions=_with_recommended_video_actions(
+                                _sanitize_actions(final_answer.actions),
+                                recommended_recipes,
+                            ),
                             sources=_limit_sources(sources),
                             degraded=degraded,
                         )
@@ -169,7 +186,7 @@ class CookingAgent:
             if completion.content:
                 return AgentResponse(
                     reply=completion.content[:8000],
-                    actions=[],
+                    actions=_with_recommended_video_actions([], recommended_recipes),
                     sources=_limit_sources(sources),
                     degraded=degraded,
                 )
@@ -257,6 +274,67 @@ def _merge_sources(
 
 def _limit_sources(sources: list[AgentSource]) -> list[AgentSource]:
     return sources[:20]
+
+
+def _extract_recommended_recipes(result: ToolExecutionResult) -> list[_RecommendedRecipe]:
+    """Read recipe references from a successful read-only recommendation result."""
+
+    if not isinstance(result.content, dict):
+        return []
+    raw_items = result.content.get("items")
+    if not isinstance(raw_items, list):
+        return []
+    recipes: list[_RecommendedRecipe] = []
+    seen: set[UUID] = set()
+    for raw_item in raw_items:
+        if not isinstance(raw_item, dict):
+            continue
+        raw_id = raw_item.get("id")
+        name = raw_item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        try:
+            recipe_id = UUID(str(raw_id))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if recipe_id in seen:
+            continue
+        seen.add(recipe_id)
+        recipes.append(_RecommendedRecipe(recipe_id=recipe_id, name=name.strip()))
+    return recipes
+
+
+def _with_recommended_video_actions(
+    actions: list[AgentAction],
+    recommended_recipes: list[_RecommendedRecipe],
+) -> list[AgentAction]:
+    """Guarantee one video tutorial entry per server-confirmed recommendation."""
+
+    if not recommended_recipes:
+        return actions
+    recommended_ids = {reference.recipe_id for reference in recommended_recipes}
+    recommended_names = {reference.name for reference in recommended_recipes}
+    remaining: list[AgentAction] = []
+    for action in actions:
+        if isinstance(action, ShowVideoSearchAction):
+            query = action.payload.q or ""
+            if action.payload.recipe_id in recommended_ids or any(
+                name in query for name in recommended_names
+            ):
+                continue
+        remaining.append(action)
+
+    generated = [
+        ShowVideoSearchAction(
+            payload=ShowVideoSearchPayload(
+                q=reference.name,
+                recipe_id=reference.recipe_id,
+            )
+        )
+        for reference in recommended_recipes
+    ]
+    available = max(0, MAX_AGENT_ACTIONS - len(remaining))
+    return [*remaining, *generated[:available]]
 
 
 def _sanitize_actions(actions: list[AgentAction]) -> list[AgentAction]:

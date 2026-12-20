@@ -1,4 +1,5 @@
 import json
+from uuid import uuid4
 
 import pytest
 
@@ -8,7 +9,12 @@ from app.agents.tool_loop import FINAL_ANSWER_TOOL_NAME
 from app.core.untrusted import UNTRUSTED_CONTENT_NOTICE
 from app.models.enums import VerificationStatus
 from app.providers.deepseek_llm import DeepSeekLLMError
-from app.schemas.agent import AgentMessageRequest, AgentSource, ShowRecipeCandidatesAction
+from app.schemas.agent import (
+    AgentMessageRequest,
+    AgentSource,
+    ShowRecipeCandidatesAction,
+    ShowVideoSearchAction,
+)
 from app.schemas.llm import LLMToolCall, LLMToolCompletion, LLMToolDefinition
 from app.tools import CookingToolError, ToolExecutionResult
 
@@ -277,3 +283,76 @@ def test_agent_prompt_requires_inventory_recommendation_and_video_follow_up() ->
     assert "主动询问" in prompt
     assert "search_cooking_videos" in prompt
     assert "不得编造 URL" in prompt
+
+
+def test_agent_adds_video_entry_for_every_recommended_recipe() -> None:
+    recipe_ids = [uuid4(), uuid4(), uuid4()]
+    names = ["番茄炒蛋", "青椒肉丝", "酸辣土豆丝"]
+    tools = FakeToolRegistry()
+    tools.responses["recommend_recipes"] = ToolExecutionResult(
+        content={
+            "items": [
+                {"id": str(recipe_id), "name": name}
+                for recipe_id, name in zip(recipe_ids, names, strict=True)
+            ],
+            "degraded": False,
+        }
+    )
+    llm = FakeLLM(
+        [
+            LLMToolCompletion(
+                tool_calls=[_call("call-recommend", "recommend_recipes", {"limit": 5})]
+            ),
+            LLMToolCompletion(
+                tool_calls=[
+                    _final_call(
+                        "根据库存推荐番茄炒蛋、青椒肉丝和酸辣土豆丝。",
+                        [
+                            {
+                                "type": "show_video_search",
+                                "payload": {
+                                    "q": "番茄炒蛋",
+                                    "recipe_id": str(recipe_ids[0]),
+                                },
+                            }
+                        ],
+                    )
+                ]
+            ),
+        ]
+    )
+
+    response = CookingAgent(llm=llm, tools=tools).handle(_request(("user", "根据库存推荐几道菜")))
+
+    video_actions = response.actions
+    assert all(isinstance(action, ShowVideoSearchAction) for action in video_actions)
+    assert [action.payload.q for action in video_actions] == names
+    assert [action.payload.recipe_id for action in video_actions] == recipe_ids
+    assert len(video_actions) == 3
+
+
+def test_agent_caps_generated_video_actions_to_public_action_limit() -> None:
+    recipe_ids = [uuid4() for _ in range(12)]
+    tools = FakeToolRegistry()
+    tools.responses["recommend_recipes"] = ToolExecutionResult(
+        content={
+            "items": [
+                {"id": str(recipe_id), "name": f"测试菜{index}"}
+                for index, recipe_id in enumerate(recipe_ids)
+            ],
+            "degraded": False,
+        }
+    )
+    llm = FakeLLM(
+        [
+            LLMToolCompletion(
+                tool_calls=[_call("call-recommend", "recommend_recipes", {"limit": 12})]
+            ),
+            LLMToolCompletion(tool_calls=[_final_call("推荐这些测试菜。")]),
+        ]
+    )
+
+    response = CookingAgent(llm=llm, tools=tools).handle(_request(("user", "根据库存推荐几道菜")))
+
+    assert len(response.actions) == 10
+    assert all(isinstance(action, ShowVideoSearchAction) for action in response.actions)

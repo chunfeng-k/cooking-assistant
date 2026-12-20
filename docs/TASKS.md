@@ -195,6 +195,9 @@ Milestone 6 退出条件：表单路径和助手路径都能走通核心流程�
 - [x] T083 实现确认式新食材检索和入库。
   验收：种子库没有的食材名称返回待确认建议；建议包含标准名、类别、默认单位、别名、理由和真实检索来源；未确认不创建食材、不写库存或种子库；用户确认后同一事务创建 Ingredient/别名、保存当前用户库存并写入确认种子文件；冲突/失败可降级且不覆盖已有数据。
   实现（2026-12-20）：新增 DeepSeek Search + LLM 新食材研究 Provider（`proposed_new_ingredient`，区分 `web_search` 与 `llm_only`）；确定性解析和已有食材映射失败后研究并返回建议；新增 `POST /api/v1/ingredients/confirm`，校验标准名/别名冲突，在同一事务中创建 Ingredient、别名、当前用户库存并追加 `backend/seeds/confirmed_ingredients.json`，导入器会合并确认种子；库存页和助手库存动作卡展示建议并只在用户点击确认后调用该 API。真实解析验证 `腊鱼腊肉笋干` 返回三条含检索来源的建议。
+- [x] T084 为每道推荐菜生成视频教程入口。
+  验收：助手推荐多道菜时，不能只有第一道菜有视频入口；服务端根据 `recommend_recipes` 的成功结果补齐/规范化每道菜的 `show_video_search` 动作，前端在同一视频教程卡片中列出所有按钮；点击某道菜后只查询该菜名。
+  实现（2026-12-20）：`CookingAgent` 记录当前轮成功推荐结果中的 `(recipe_id, name)`，最终应答时按推荐顺序去重补齐 `show_video_search`（最多 10 个 action），LLM 已有的同菜入口替换为规范化入口；前端合并展示多个视频按钮。Agent 提示词更新为 `cooking-agent-v4`，新增多菜逐项入口要求。
 
 ## Milestone 7 — 验收与回归
 

@@ -310,6 +310,43 @@ describe('AgentPanel', () => {
     ).toBeInTheDocument()
   })
 
+  it('groups a video tutorial entry for every recommended dish into one card', async () => {
+    const names = ['番茄炒蛋', '青椒肉丝', '酸辣土豆丝']
+    const askAgent = vi.fn<CookingApi['askAgent']>(async () => ({
+      reply: '推荐番茄炒蛋、青椒肉丝和酸辣土豆丝。',
+      actions: names.map((name) => ({
+        type: 'show_video_search' as const,
+        payload: { q: name, recipe_id: null },
+      })),
+      sources: [],
+      degraded: false,
+    }))
+    const api = createTestApi({ askAgent })
+
+    render(
+      <AgentPanel
+        api={api}
+        token="token"
+        onUnauthorized={vi.fn()}
+        onShopRecipe={vi.fn()}
+        storage={createMemoryStorage()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('向助手提问'), {
+      target: { value: '根据库存推荐几道菜' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+
+    expect(await screen.findByText('推荐番茄炒蛋、青椒肉丝和酸辣土豆丝。')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: '视频教程' })).toHaveLength(1)
+    for (const name of names) {
+      expect(screen.getByRole('button', { name: `看「${name}」的视频教程` })).toBeInTheDocument()
+      expect(screen.getByText(`菜名：${name}`)).toBeInTheDocument()
+    }
+    expect(screen.getAllByRole('button', { name: /^看「.+」的视频教程$/ })).toHaveLength(3)
+  })
+
   it('does not silently save a parsed inventory result that needs review', async () => {
     const parseResult: IngredientParseResult = {
       items: [

@@ -1,1 +1,36 @@
-[]
+[
+  {
+    "canonical_name": "腊肉",
+    "category": "腌腊肉制品",
+    "default_unit": "g",
+    "aliases": [
+      {
+        "alias": "腊猪肉",
+        "locale": "zh-CN"
+      },
+      {
+        "alias": "烟熏腊肉",
+        "locale": "zh-CN"
+      }
+    ]
+  },
+  {
+    "canonical_name": "笋干",
+    "category": "干货",
+    "default_unit": "g",
+    "aliases": [
+      {
+        "alias": "玉兰片",
+        "locale": "zh-CN"
+      },
+      {
+        "alias": "干笋",
+        "locale": "zh-CN"
+      },
+      {
+        "alias": "笋干片",
+        "locale": "zh-CN"
+      }
+    ]
+  }
+]

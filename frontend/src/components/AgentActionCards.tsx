@@ -354,34 +354,46 @@ function ShoppingListActionCard({
   )
 }
 
-function VideoSearchActionCard({
-  action,
+function VideoSearchActionsCard({
+  actions,
   onAskVideoTutorial,
   disabled,
 }: {
-  action: ShowVideoSearchAction
+  actions: ShowVideoSearchAction[]
   onAskVideoTutorial: (promptText: string) => void
   disabled?: boolean
 }) {
-  const recipeName = action.payload.q?.trim()
-  const requestText = recipeName
-    ? `请提供「${recipeName}」的视频教程。`
-    : `请提供菜谱 ${action.payload.recipe_id ?? ''} 的视频教程。`
   return (
     <section className="agent-action-card" aria-label="视频教程建议">
       <h4>视频教程</h4>
-      <p>{recipeName ? `菜名：${recipeName}` : `菜谱 ID：${action.payload.recipe_id ?? '未知'}`}</p>
       <p className="helper-text">
-        需要的话可以由助手继续查找真实教学视频；只有你确认后才会调用视频工具，链接会显示在来源中。
+        为每道推荐菜都提供视频教程入口；需要的话点击对应按钮，助手才会继续查找真实教学视频，链接会显示在来源中。
       </p>
-      <button
-        type="button"
-        className="button button--small"
-        onClick={() => onAskVideoTutorial(requestText)}
-        disabled={disabled || (!recipeName && !action.payload.recipe_id)}
-      >
-        {recipeName ? `看「${recipeName}」的视频教程` : '看这道菜的视频教程'}
-      </button>
+      <ul className="agent-action-list">
+        {actions.map((action, index) => {
+          const recipeName = action.payload.q?.trim()
+          const requestText = recipeName
+            ? `请提供「${recipeName}」的视频教程。`
+            : `请提供菜谱 ${action.payload.recipe_id ?? ''} 的视频教程。`
+          return (
+            <li key={`${action.payload.recipe_id ?? recipeName ?? 'video'}-${index}`}>
+              <p>
+                {recipeName
+                  ? `菜名：${recipeName}`
+                  : `菜谱 ID：${action.payload.recipe_id ?? '未知'}`}
+              </p>
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => onAskVideoTutorial(requestText)}
+                disabled={disabled || (!recipeName && !action.payload.recipe_id)}
+              >
+                {recipeName ? `看「${recipeName}」的视频教程` : '看这道菜的视频教程'}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }
@@ -400,9 +412,13 @@ export function AgentActionList({
   if (actions.length === 0) {
     return null
   }
+  const videoActions = actions.filter(
+    (action): action is ShowVideoSearchAction => action.type === 'show_video_search',
+  )
+  const otherActions = actions.filter((action) => action.type !== 'show_video_search')
   return (
     <div className="agent-actions">
-      {actions.map((action, index) => {
+      {otherActions.map((action, index) => {
         switch (action.type) {
           case 'propose_inventory_save':
             return (
@@ -439,17 +455,15 @@ export function AgentActionList({
                 onShopRecipe={onShopRecipe}
               />
             )
-          case 'show_video_search':
-            return (
-              <VideoSearchActionCard
-                key={`video-${index}`}
-                action={action}
-                onAskVideoTutorial={onAskVideoTutorial}
-                disabled={disabled}
-              />
-            )
         }
       })}
+      {videoActions.length > 0 && (
+        <VideoSearchActionsCard
+          actions={videoActions}
+          onAskVideoTutorial={onAskVideoTutorial}
+          disabled={disabled}
+        />
+      )}
     </div>
   )
 }

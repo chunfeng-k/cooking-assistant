@@ -29,6 +29,9 @@ from app.services.ingredient_seed_store import ConfirmedIngredientSeedStore
 from app.services.inventory import InventoryService
 from app.services.sessions import SessionService
 
+TEST_CANONICAL_NAME = "自动化测试腊肉"
+TEST_ALIAS = "自动化测试腊猪肉"
+
 
 def _store(tmp_path: Path) -> tuple[ConfirmedIngredientSeedStore, Path]:
     path = tmp_path / CONFIRMED_INGREDIENTS_FILENAME
@@ -37,14 +40,14 @@ def _store(tmp_path: Path) -> tuple[ConfirmedIngredientSeedStore, Path]:
 
 def _request(
     *,
-    canonical_name: str = "腊肉",
+    canonical_name: str = TEST_CANONICAL_NAME,
     aliases: list[str] | None = None,
 ) -> ConfirmNewIngredientRequest:
     return ConfirmNewIngredientRequest(
         canonical_name=canonical_name,
         category="腌腊肉制品",
         default_unit=Unit.GRAM,
-        aliases=aliases if aliases is not None else ["腊猪肉"],
+        aliases=aliases if aliases is not None else [TEST_ALIAS],
         quantity=Decimal("500"),
         unit=Unit.GRAM,
         quantity_status=QuantityStatus.KNOWN,
@@ -70,12 +73,12 @@ def test_confirmed_ingredient_creates_catalog_alias_inventory_and_seed(
         _request(),
     )
 
-    ingredient = IngredientRepository(db_session).get_by_canonical_name("腊肉")
+    ingredient = IngredientRepository(db_session).get_by_canonical_name(TEST_CANONICAL_NAME)
     assert ingredient is not None
     assert result.ingredient_id == ingredient.id
-    assert result.aliases == ["腊猪肉"]
+    assert result.aliases == [TEST_ALIAS]
     alias = IngredientAliasRepository(db_session).get_by_alias(
-        normalize_alias("腊猪肉"),
+        normalize_alias(TEST_ALIAS),
         "zh-CN",
     )
     assert alias is not None
@@ -86,7 +89,7 @@ def test_confirmed_ingredient_creates_catalog_alias_inventory_and_seed(
     assert inventory[0].quantity == Decimal("500")
     assert inventory[0].unit is Unit.GRAM
     persisted = load_confirmed_ingredient_seeds(path)
-    assert [seed.canonical_name for seed in persisted] == ["腊肉"]
+    assert [seed.canonical_name for seed in persisted] == [TEST_CANONICAL_NAME]
     assert persisted[0].default_unit is Unit.GRAM
 
 
@@ -100,12 +103,12 @@ def test_confirmed_ingredient_rejects_existing_canonical_and_alias_conflicts(
         db_session,
         [
             IngredientSeed(
-                canonical_name="已有腊肉",
+                canonical_name="自动化测试已有腊肉",
                 category="腌腊肉制品",
                 default_unit=Unit.GRAM,
             ),
             IngredientSeed(
-                canonical_name="猪肉",
+                canonical_name="自动化测试猪肉",
                 category="肉禽蛋",
                 default_unit=Unit.GRAM,
                 aliases=[],
@@ -115,16 +118,19 @@ def test_confirmed_ingredient_rejects_existing_canonical_and_alias_conflicts(
     service = IngredientCreationService(db_session, seed_store=store)
 
     with pytest.raises(IngredientConflictError):
-        service.confirm_new_ingredient(user, _request(canonical_name="已有腊肉"))
+        service.confirm_new_ingredient(
+            user,
+            _request(canonical_name="自动化测试已有腊肉"),
+        )
 
     # A new canonical name must not steal another ingredient's existing alias.
-    ingredient = IngredientRepository(db_session).get_by_canonical_name("猪肉")
+    ingredient = IngredientRepository(db_session).get_by_canonical_name("自动化测试猪肉")
     assert ingredient is not None
     db_session.add(
         IngredientAlias(
             ingredient_id=ingredient.id,
-            alias="冲突腊肉",
-            normalized_alias=normalize_alias("冲突腊肉"),
+            alias="自动化测试冲突腊肉",
+            normalized_alias=normalize_alias("自动化测试冲突腊肉"),
             locale="zh-CN",
         )
     )
@@ -132,9 +138,12 @@ def test_confirmed_ingredient_rejects_existing_canonical_and_alias_conflicts(
     with pytest.raises(IngredientConflictError):
         service.confirm_new_ingredient(
             user,
-            _request(canonical_name="新腊肉", aliases=["冲突腊肉"]),
+            _request(
+                canonical_name="自动化测试新腊肉",
+                aliases=["自动化测试冲突腊肉"],
+            ),
         )
-    assert IngredientRepository(db_session).get_by_canonical_name("新腊肉") is None
+    assert IngredientRepository(db_session).get_by_canonical_name("自动化测试新腊肉") is None
 
 
 def test_confirm_api_creates_inventory_and_then_parse_recognizes_new_ingredient(
@@ -146,10 +155,10 @@ def test_confirm_api_creates_inventory_and_then_parse_recognizes_new_ingredient(
     app.dependency_overrides[get_confirmed_ingredient_seed_store] = lambda: store
     headers, _ = _authenticate(api_client)
     payload = {
-        "canonical_name": "腊肉",
+        "canonical_name": TEST_CANONICAL_NAME,
         "category": "腌腊肉制品",
         "default_unit": "g",
-        "aliases": ["腊猪肉"],
+        "aliases": [TEST_ALIAS],
         "quantity": "500",
         "unit": "g",
         "quantity_status": "known",
@@ -159,7 +168,7 @@ def test_confirm_api_creates_inventory_and_then_parse_recognizes_new_ingredient(
     created = api_client.post("/api/v1/ingredients/confirm", json=payload, headers=headers)
     assert created.status_code == 201
     ingredient_id = created.json()["ingredient_id"]
-    assert created.json()["canonical_name"] == "腊肉"
+    assert created.json()["canonical_name"] == TEST_CANONICAL_NAME
 
     inventory = api_client.get("/api/v1/inventory", headers=headers)
     assert inventory.status_code == 200
@@ -168,13 +177,13 @@ def test_confirm_api_creates_inventory_and_then_parse_recognizes_new_ingredient(
 
     parsed = api_client.post(
         "/api/v1/ingredients/parse",
-        json={"text": "腊肉500克"},
+        json={"text": f"{TEST_CANONICAL_NAME}500克"},
         headers=headers,
     )
     assert parsed.status_code == 200
-    assert parsed.json()["items"][0]["canonical_name"] == "腊肉"
+    assert parsed.json()["items"][0]["canonical_name"] == TEST_CANONICAL_NAME
     assert parsed.json()["items"][0]["status"] == "recognized"
-    assert load_confirmed_ingredient_seeds(path)[0].canonical_name == "腊肉"
+    assert load_confirmed_ingredient_seeds(path)[0].canonical_name == TEST_CANONICAL_NAME
 
     duplicate = api_client.post("/api/v1/ingredients/confirm", json=payload, headers=headers)
     assert duplicate.status_code == 409
@@ -184,7 +193,11 @@ def test_confirm_api_creates_inventory_and_then_parse_recognizes_new_ingredient(
 def test_confirm_api_requires_auth_and_valid_quantity_state(api_client: TestClient) -> None:
     unauthorized = api_client.post(
         "/api/v1/ingredients/confirm",
-        json={"canonical_name": "腊鱼", "quantity_status": "unknown", "aliases": []},
+        json={
+            "canonical_name": "自动化测试腊鱼",
+            "quantity_status": "unknown",
+            "aliases": [],
+        },
     )
     assert unauthorized.status_code == 401
 
@@ -192,7 +205,7 @@ def test_confirm_api_requires_auth_and_valid_quantity_state(api_client: TestClie
     invalid = api_client.post(
         "/api/v1/ingredients/confirm",
         json={
-            "canonical_name": "腊鱼",
+            "canonical_name": "自动化测试腊鱼",
             "quantity": "500",
             "quantity_status": "unknown",
             "aliases": [],

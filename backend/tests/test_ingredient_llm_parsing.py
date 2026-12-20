@@ -226,7 +226,7 @@ def test_parse_service_attaches_research_proposal_without_creating_ingredient(
         ],
     )
     proposal = IngredientProposal(
-        canonical_name="腊肉",
+        canonical_name="自动化测试新腊肉",
         category="腌腊肉制品",
         default_unit=Unit.GRAM,
         aliases=["腊猪肉"],
@@ -235,12 +235,14 @@ def test_parse_service_attaches_research_proposal_without_creating_ingredient(
     )
     researcher = FakeResearcher(proposal)
 
-    result = IngredientParseService(db_session, researcher=researcher).parse("测试盐2克、腊肉")
+    result = IngredientParseService(db_session, researcher=researcher).parse(
+        "测试盐2克、自动化测试新腊肉"
+    )
 
-    assert researcher.calls == ["腊肉"]
+    assert researcher.calls == ["自动化测试新腊肉"]
     assert result.items[1].status is IngredientParseStatus.UNRECOGNIZED
     assert result.items[1].proposed_new_ingredient == proposal
     assert result.items[1].ingredient_id is None
     assert result.needs_review is True
     assert "发现新食材候选" in (result.message or "")
-    assert IngredientRepository(db_session).get_by_canonical_name("腊肉") is None
+    assert IngredientRepository(db_session).get_by_canonical_name("自动化测试新腊肉") is None
